@@ -81,7 +81,7 @@ end)
 
 local function tween(obj, time, props, style, dir) local t = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out), props) t:Play() return t end
 local function addCorner(parent, r) local c = Instance.new("UICorner") c.CornerRadius = UDim.new(0, r or 8) c.Parent = parent return c end
-local function addStroke(parent, color, thickness, transparency) local s = Instance.new("UIStroke") s.Color = color or Color3.fromRGB(65, 80, 108) s.Thickness = thickness or 1 s.Transparency = transparency or 0 s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border s.Parent = parent return s end
+local function addStroke(parent, color, thickness, transparency) local s = Instance.new("UIStroke") s.Color = color or Color3.fromRGB(62, 78, 105) s.Thickness = thickness or 1 s.Transparency = transparency or 0 s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border s.Parent = parent return s end
 local function addGradient(parent, seqIn, rotation) local g = Instance.new("UIGradient") g.Color = seqIn g.Rotation = rotation or 90 g.Parent = parent return g end
 local function seq(...) local kps = {} for _, v in ipairs({...}) do table.insert(kps, ColorSequenceKeypoint.new(v[1], v[2])) end return ColorSequence.new(kps) end
 
@@ -92,7 +92,7 @@ TH.addGradient = addGradient
 TH.seq = seq
 
 local Themes = {
-    Gold = { name = "Gold", background = Color3.fromRGB(13, 17, 27), backgroundGrad = Color3.fromRGB(24, 31, 48), topbar = Color3.fromRGB(20, 26, 40), topbarAccent = Color3.fromRGB(30, 26, 20), tabBackground = Color3.fromRGB(25, 33, 50), elementBackground = Color3.fromRGB(24, 24, 29), elementStroke = Color3.fromRGB(65, 80, 108), text = Color3.fromRGB(245, 245, 248), subText = Color3.fromRGB(155, 155, 165), accent = Color3.fromRGB(88, 166, 255), accentLight = Color3.fromRGB(255, 215, 120), tabSelectedText = Color3.fromRGB(12, 12, 14), glow = Color3.fromRGB(88, 166, 255), glowAlt = Color3.fromRGB(123, 104, 238), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.35, blur = false },
+    Gold = { name = "Midnight", background = Color3.fromRGB(13, 17, 27), backgroundGrad = Color3.fromRGB(22, 29, 44), topbar = Color3.fromRGB(18, 24, 38), topbarAccent = Color3.fromRGB(30, 42, 65), tabBackground = Color3.fromRGB(24, 33, 50), elementBackground = Color3.fromRGB(27, 37, 56), elementStroke = Color3.fromRGB(62, 78, 105), text = Color3.fromRGB(242, 246, 255), subText = Color3.fromRGB(155, 170, 195), accent = Color3.fromRGB(88, 166, 255), accentLight = Color3.fromRGB(155, 195, 255), tabSelectedText = Color3.fromRGB(10, 20, 34), glow = Color3.fromRGB(70, 130, 235), glowAlt = Color3.fromRGB(130, 105, 235), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.18, blur = false },
     Glass = { name = "Glass", background = Color3.fromRGB(60, 85, 130), backgroundGrad = Color3.fromRGB(40, 60, 100), topbar = Color3.fromRGB(45, 65, 105), topbarAccent = Color3.fromRGB(60, 90, 140), tabBackground = Color3.fromRGB(70, 100, 145), elementBackground = Color3.fromRGB(130, 165, 210), elementStroke = Color3.fromRGB(200, 225, 255), text = Color3.fromRGB(255, 255, 255), subText = Color3.fromRGB(215, 230, 245), accent = Color3.fromRGB(120, 220, 255), accentLight = Color3.fromRGB(200, 240, 255), tabSelectedText = Color3.fromRGB(20, 40, 70), glow = Color3.fromRGB(120, 220, 255), glowAlt = Color3.fromRGB(180, 150, 255), backgroundTransparency = 0.35, topbarTransparency = 0.3, elementTransparency = 0.55, blur = true },
     Christmas = { name = "Giáng sinh", background = Color3.fromRGB(15, 32, 22), backgroundGrad = Color3.fromRGB(25, 48, 32), topbar = Color3.fromRGB(10, 22, 15), topbarAccent = Color3.fromRGB(35, 60, 40), tabBackground = Color3.fromRGB(22, 42, 28), elementBackground = Color3.fromRGB(32, 55, 38), elementStroke = Color3.fromRGB(70, 100, 75), text = Color3.fromRGB(255, 245, 230), subText = Color3.fromRGB(190, 210, 180), accent = Color3.fromRGB(220, 45, 50), accentLight = Color3.fromRGB(255, 200, 80), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(220, 45, 50), glowAlt = Color3.fromRGB(60, 180, 90), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.3, blur = false },
     White = { name = "Trắng", background = Color3.fromRGB(248, 248, 252), backgroundGrad = Color3.fromRGB(235, 235, 242), topbar = Color3.fromRGB(225, 225, 232), topbarAccent = Color3.fromRGB(210, 210, 220), tabBackground = Color3.fromRGB(238, 238, 245), elementBackground = Color3.fromRGB(245, 245, 250), elementStroke = Color3.fromRGB(205, 205, 215), text = Color3.fromRGB(25, 25, 35), subText = Color3.fromRGB(110, 110, 125), accent = Color3.fromRGB(200, 160, 45), accentLight = Color3.fromRGB(230, 195, 75), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(200, 160, 45), glowAlt = Color3.fromRGB(230, 195, 75), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.15, blur = false },
@@ -111,9 +111,7 @@ local DraggingInputs = {}
 TH.DraggingInputs = DraggingInputs
 
 for _, g in ipairs(PlayerGui:GetChildren()) do
-    if g.Name == "TeungHeuiGui" or g.Name == "TeungHeuiCircle"
-        or g.Name == "TeungHeuiMain" or g.Name == "TeungHeuiUI"
-        or g.Name:match("^TeungHeuiAim_") then
+    if g.Name == "TeungHeuiGui" or g.Name == "TeungHeuiCircle" or g.Name == "TeungHeuiLoader" or g.Name:match("^TeungHeuiAim_") then
         g:Destroy()
     end
 end
@@ -152,7 +150,7 @@ Glow.BorderSizePixel = 0
 Glow.ZIndex = 0
 Glow.Parent = MainGui
 addCorner(Glow, 20)
-local GlowGrad = addGradient(Glow, seq({0, Color3.fromRGB(88, 166, 255)}, {0.5, Color3.fromRGB(123, 104, 238)}, {1, Color3.fromRGB(88, 166, 255)}), 45)
+local GlowGrad = addGradient(Glow, seq({0, Color3.fromRGB(88, 166, 255)}, {0.5, Color3.fromRGB(130, 105, 235)}, {1, Color3.fromRGB(88, 166, 255)}), 45)
 
 local Shadow = Instance.new("Frame")
 Shadow.Size = OpenSize
@@ -174,7 +172,7 @@ MainFrame.Active = true
 MainFrame.ZIndex = 2
 MainFrame.Parent = MainGui
 addCorner(MainFrame, 14)
-local MainGrad = addGradient(MainFrame, seq({0, Color3.fromRGB(24, 31, 48)}, {0.5, Color3.fromRGB(13, 17, 27)}, {1, Color3.fromRGB(24, 31, 48)}), 135)
+local MainGrad = addGradient(MainFrame, seq({0, Color3.fromRGB(22, 29, 44)}, {0.5, Color3.fromRGB(13, 17, 27)}, {1, Color3.fromRGB(22, 29, 44)}), 135)
 local MainStroke = addStroke(MainFrame, Color3.fromRGB(88, 166, 255), 1.2, 0.4)
 local mainScale = Instance.new("UIScale"); mainScale.Parent = MainFrame
 local shadowScale = Instance.new("UIScale"); shadowScale.Parent = Shadow
@@ -187,17 +185,17 @@ TH.Glow = Glow
 local TitleBar = Instance.new("Frame")
 TitleBar.Name = "TitleBar"
 TitleBar.Size = UDim2.new(1, 0, 0, 40)
-TitleBar.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
+TitleBar.BackgroundColor3 = Color3.fromRGB(18, 24, 38)
 TitleBar.BorderSizePixel = 0
 TitleBar.Active = true
 TitleBar.ZIndex = 3
 TitleBar.Parent = MainFrame
 addCorner(TitleBar, 14)
-local TitleGrad = addGradient(TitleBar, seq({0, Color3.fromRGB(20, 26, 40)}, {0.5, Color3.fromRGB(30, 26, 20)}, {1, Color3.fromRGB(20, 26, 40)}), 90)
+local TitleGrad = addGradient(TitleBar, seq({0, Color3.fromRGB(18, 24, 38)}, {0.5, Color3.fromRGB(30, 42, 65)}, {1, Color3.fromRGB(18, 24, 38)}), 90)
 local TitleCover = Instance.new("Frame")
 TitleCover.Size = UDim2.new(1, 0, 0, 12)
 TitleCover.Position = UDim2.new(0, 0, 1, -12)
-TitleCover.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
+TitleCover.BackgroundColor3 = Color3.fromRGB(18, 24, 38)
 TitleCover.BorderSizePixel = 0
 TitleCover.ZIndex = 3
 TitleCover.Parent = TitleBar
@@ -207,7 +205,7 @@ TitleAccent.Position = UDim2.new(0, 0, 1, -1)
 TitleAccent.BorderSizePixel = 0
 TitleAccent.ZIndex = 5
 TitleAccent.Parent = TitleBar
-local TitleAccentGrad = addGradient(TitleAccent, seq({0, Color3.fromRGB(13, 17, 27)}, {0.3, Color3.fromRGB(88, 166, 255)}, {0.5, Color3.fromRGB(255, 215, 120)}, {0.7, Color3.fromRGB(88, 166, 255)}, {1, Color3.fromRGB(13, 17, 27)}))
+local TitleAccentGrad = addGradient(TitleAccent, seq({0, Color3.fromRGB(13, 17, 27)}, {0.3, Color3.fromRGB(88, 166, 255)}, {0.5, Color3.fromRGB(155, 195, 255)}, {0.7, Color3.fromRGB(88, 166, 255)}, {1, Color3.fromRGB(13, 17, 27)}))
 local TitleText = Instance.new("TextLabel")
 TitleText.Size = UDim2.new(1, -110, 1, 0)
 TitleText.Position = UDim2.new(0, 18, 0, 0)
@@ -219,7 +217,7 @@ TitleText.TextSize = 13
 TitleText.TextXAlignment = Enum.TextXAlignment.Left
 TitleText.ZIndex = 4
 TitleText.Parent = TitleBar
-local TitleTextGrad = addGradient(TitleText, seq({0, Color3.fromRGB(255, 215, 120)}, {0.5, Color3.fromRGB(88, 166, 255)}, {1, Color3.fromRGB(255, 215, 120)}))
+local TitleTextGrad = addGradient(TitleText, seq({0, Color3.fromRGB(155, 195, 255)}, {0.5, Color3.fromRGB(88, 166, 255)}, {1, Color3.fromRGB(155, 195, 255)}))
 
 TH.TitleBar = TitleBar
 
@@ -228,7 +226,7 @@ local function CreateCircleButton(parent, name, pos, hoverColor, symbol)
     btn.Name = name
     btn.Size = UDim2.new(0, 20, 0, 20)
     btn.Position = pos
-    btn.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
+    btn.BackgroundColor3 = Color3.fromRGB(18, 24, 38)
     btn.Text = symbol or ""
     btn.TextColor3 = Color3.fromRGB(160, 160, 170)
     btn.Font = Enum.Font.GothamBold
@@ -238,48 +236,53 @@ local function CreateCircleButton(parent, name, pos, hoverColor, symbol)
     btn.ZIndex = 6
     btn.Parent = parent
     addCorner(btn, 999)
-    local s = addStroke(btn, Color3.fromRGB(65, 80, 108), 1, 0.4)
+    local s = addStroke(btn, Color3.fromRGB(62, 78, 105), 1, 0.4)
     btn.MouseEnter:Connect(function()
         tween(btn, 0.25, {BackgroundColor3 = hoverColor})
         tween(s, 0.25, {Transparency = 0, Color = hoverColor})
         tween(btn, 0.25, {TextColor3 = Color3.fromRGB(20, 20, 20)})
     end)
     btn.MouseLeave:Connect(function()
-        tween(btn, 0.25, {BackgroundColor3 = Color3.fromRGB(20, 26, 40)})
-        tween(s, 0.25, {Transparency = 0.4, Color = Color3.fromRGB(65, 80, 108)})
+        tween(btn, 0.25, {BackgroundColor3 = Color3.fromRGB(18, 24, 38)})
+        tween(s, 0.25, {Transparency = 0.4, Color = Color3.fromRGB(62, 78, 105)})
         tween(btn, 0.25, {TextColor3 = Color3.fromRGB(160, 160, 170)})
     end)
     return btn
 end
-local MinimizeBtn = CreateCircleButton(TitleBar, "MinimizeBtn", UDim2.new(1, -64, 0.5, -10), Color3.fromRGB(88, 166, 255), "–")
-local CloseBtn = CreateCircleButton(TitleBar, "CloseBtn", UDim2.new(1, -38, 0.5, -10), Color3.fromRGB(239, 92, 112), "X")
+local MinimizeBtn = CreateCircleButton(TitleBar, "MinimizeBtn", UDim2.new(1, -64, 0.5, -10), Color3.fromRGB(240, 190, 60), "–")
+local CloseBtn = CreateCircleButton(TitleBar, "CloseBtn", UDim2.new(1, -38, 0.5, -10), Color3.fromRGB(220, 70, 70), "X")
 
 local Sidebar = Instance.new("ScrollingFrame")
 Sidebar.Name = "Sidebar"
 Sidebar.Size = UDim2.new(1, -16, 0, 34)
 Sidebar.Position = UDim2.new(0, 8, 0, 44)
-Sidebar.BackgroundColor3 = Color3.fromRGB(25, 33, 50)
+Sidebar.BackgroundColor3 = Color3.fromRGB(24, 33, 50)
 Sidebar.BackgroundTransparency = 0.35
 Sidebar.BorderSizePixel = 0
 Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
-Sidebar.ScrollBarThickness = 2
+Sidebar.ScrollBarThickness = 0
 Sidebar.ScrollBarImageColor3 = Color3.fromRGB(88, 166, 255)
-Sidebar.ScrollBarImageTransparency = 0.05
+Sidebar.ScrollBarImageTransparency = 0.2
 Sidebar.ZIndex = 3
 Sidebar.Parent = MainFrame
 addCorner(Sidebar, 10)
-local SidebarStroke = addStroke(Sidebar, Color3.fromRGB(65, 80, 108), 1, 0.55)
+local SidebarStroke = addStroke(Sidebar, Color3.fromRGB(62, 78, 105), 1, 0.55)
 local SidebarLayout = Instance.new("UIListLayout")
-SidebarLayout.Padding = UDim.new(0, 4)
+SidebarLayout.FillDirection = Enum.FillDirection.Horizontal
+SidebarLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+SidebarLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+SidebarLayout.Padding = UDim.new(0, 5)
 SidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
 SidebarLayout.Parent = Sidebar
 local SidebarPad = Instance.new("UIPadding")
-SidebarPad.PaddingTop = UDim.new(0, 8)
-SidebarPad.PaddingLeft = UDim.new(0, 6)
-SidebarPad.PaddingRight = UDim.new(0, 6)
-SidebarPad.PaddingBottom = UDim.new(0, 8)
+SidebarPad.PaddingTop = UDim.new(0, 3)
+SidebarPad.PaddingLeft = UDim.new(0, 5)
+SidebarPad.PaddingRight = UDim.new(0, 5)
+SidebarPad.PaddingBottom = UDim.new(0, 3)
 SidebarPad.Parent = Sidebar
-SidebarLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() Sidebar.CanvasSize = UDim2.new(0, 0, 0, SidebarLayout.AbsoluteContentSize.Y + 16) end)
+SidebarLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    Sidebar.CanvasSize = UDim2.new(0, SidebarLayout.AbsoluteContentSize.X + 12, 0, 0)
+end)
 
 TH.Sidebar = Sidebar
 TH.SidebarStroke = SidebarStroke
@@ -294,12 +297,12 @@ local function SetActivePage(key)
             d.active = true
             tween(d.btn, 0.25, {BackgroundColor3 = t.accent, TextColor3 = t.tabSelectedText})
             tween(d.stroke, 0.25, {Color = t.accentLight, Transparency = 0})
-            tween(d.indicator, 0.25, {Size = UDim2.new(0, 18, 0, 2)})
+            tween(d.indicator, 0.25, {Size = UDim2.new(0, 20, 0, 2)})
         else
             d.active = false
             tween(d.btn, 0.25, {BackgroundColor3 = t.tabBackground, TextColor3 = t.text})
             tween(d.stroke, 0.25, {Color = t.elementStroke, Transparency = 0.55})
-            tween(d.indicator, 0.25, {Size = UDim2.new(0, 18, 0, 0)})
+            tween(d.indicator, 0.25, {Size = UDim2.new(0, 20, 0, 0)})
         end
     end
     for name, page in pairs(Pages) do page.Visible = (name == key) end
@@ -308,22 +311,22 @@ TH.SetActivePage = SetActivePage
 
 local function CreateMenuButton(text, pageKey)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 26)
+    btn.Size = UDim2.new(0, 62, 0, 26)
     btn.BackgroundColor3 = Themes[TH.currentTheme].tabBackground
     btn.Text = text
     btn.TextColor3 = Themes[TH.currentTheme].text
     btn.Font = Enum.Font.GothamMedium
     btn.TextSize = 11
-    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.TextXAlignment = Enum.TextXAlignment.Center
     btn.BorderSizePixel = 0
     btn.AutoButtonColor = false
     btn.ZIndex = 4
     btn.Parent = Sidebar
     addCorner(btn, 7)
     local stroke = addStroke(btn, Themes[TH.currentTheme].elementStroke, 1, 0.55)
-    local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 12); pad.Parent = btn
+    local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 2); pad.PaddingRight = UDim.new(0, 2); pad.Parent = btn
     local indicator = Instance.new("Frame")
-    indicator.Size = UDim2.new(0, 18, 0, 0)
+    indicator.Size = UDim2.new(0, 20, 0, 0)
     indicator.Position = UDim2.new(0.5, 0, 1, -2)
     indicator.AnchorPoint = Vector2.new(0.5, 1)
     indicator.BackgroundColor3 = Themes[TH.currentTheme].accent
@@ -340,8 +343,8 @@ end
 TH.CreateMenuButton = CreateMenuButton
 
 local ContentArea = Instance.new("Frame")
-ContentArea.Size = UDim2.new(1, -146, 1, -50)
-ContentArea.Position = UDim2.new(0, 146, 0, 44)
+ContentArea.Size = UDim2.new(1, -16, 1, -90)
+ContentArea.Position = UDim2.new(0, 8, 0, 82)
 ContentArea.BackgroundColor3 = Color3.fromRGB(13, 17, 27)
 ContentArea.BackgroundTransparency = 0.2
 ContentArea.BorderSizePixel = 0
@@ -349,7 +352,7 @@ ContentArea.ClipsDescendants = true
 ContentArea.ZIndex = 3
 ContentArea.Parent = MainFrame
 addCorner(ContentArea, 10)
-local ContentStroke = addStroke(ContentArea, Color3.fromRGB(65, 80, 108), 1, 0.5)
+local ContentStroke = addStroke(ContentArea, Color3.fromRGB(62, 78, 105), 1, 0.5)
 local PageContainer = Instance.new("Frame")
 PageContainer.Size = UDim2.new(1, 0, 1, 0)
 PageContainer.BackgroundTransparency = 1
@@ -628,7 +631,7 @@ local CircleBtn = Instance.new("TextButton")
 CircleBtn.Size = UDim2.new(0, 44, 0, 44)
 CircleBtn.AnchorPoint = Vector2.new(0.5, 0)
 CircleBtn.Position = UDim2.new(0.5, 0, 0, 16)
-CircleBtn.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
+CircleBtn.BackgroundColor3 = Color3.fromRGB(18, 24, 38)
 CircleBtn.Text = ""
 CircleBtn.TextColor3 = Color3.fromRGB(88, 166, 255)
 CircleBtn.Font = Enum.Font.GothamBold
@@ -641,7 +644,7 @@ CircleBtn.ClipsDescendants = true
 CircleBtn.Parent = CircleGui
 addCorner(CircleBtn, 999)
 local CircleStroke = addStroke(CircleBtn, Color3.fromRGB(88, 166, 255), 1.5, 0.15)
-local CircleBtnGrad = addGradient(CircleBtn, seq({0, Color3.fromRGB(30, 26, 20)}, {1, Color3.fromRGB(20, 26, 40)}), 135)
+local CircleBtnGrad = addGradient(CircleBtn, seq({0, Color3.fromRGB(30, 42, 65)}, {1, Color3.fromRGB(18, 24, 38)}), 135)
 
 local CircleImg = Instance.new("ImageLabel")
 CircleImg.Size = UDim2.new(1, -4, 1, -4)
@@ -849,7 +852,7 @@ CloseBtn.MouseButton1Click:Connect(function()
     local yesBtn = Instance.new("TextButton")
     yesBtn.Size = UDim2.fromOffset(120, 30)
     yesBtn.Position = UDim2.new(0, 10, 1, -40)
-    yesBtn.BackgroundColor3 = Color3.fromRGB(239, 92, 112)
+    yesBtn.BackgroundColor3 = Color3.fromRGB(220, 70, 70)
     yesBtn.Text = "Đóng"
     yesBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
     yesBtn.Font = Enum.Font.GothamBold
@@ -1081,11 +1084,11 @@ local function ApplyTheme(themeKey)
     TitleTextGrad.Color = seq({0, t.accentLight}, {0.5, t.accent}, {1, t.accentLight})
 
     Sidebar.BackgroundColor3 = t.tabBackground
-    Sidebar.BackgroundTransparency = themeKey == "Glass" and 0.35 or 0.08
+    Sidebar.BackgroundTransparency = themeKey == "Glass" and 0.55 or 0.35
     Sidebar.ScrollBarImageColor3 = t.accent
     SidebarStroke.Color = t.elementStroke
     ContentArea.BackgroundColor3 = t.background
-    ContentArea.BackgroundTransparency = themeKey == "Glass" and 0.35 or 0.04
+    ContentArea.BackgroundTransparency = themeKey == "Glass" and 0.45 or 0.2
     ContentStroke.Color = t.elementStroke
 
     for k, d in pairs(MenuButtons) do
