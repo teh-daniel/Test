@@ -194,7 +194,7 @@ LoadGui.Parent = PlayerGui
 local Glow = Instance.new("Frame")
 Glow.Size = UDim2.new(0, 520, 0, 220)
 Glow.Position = UDim2.new(0.5, -260, 0.5, -110)
-Glow.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+Glow.BackgroundColor3 = Color3.fromRGB(88, 166, 255)
 Glow.BackgroundTransparency = 0.92
 Glow.BorderSizePixel = 0
 Glow.ZIndex = 2
@@ -204,9 +204,9 @@ GlowCorner.CornerRadius = UDim.new(0, 24)
 GlowCorner.Parent = Glow
 local GlowGrad = Instance.new("UIGradient")
 GlowGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(212, 175, 55)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(140, 90, 200)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 175, 55)),
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(88, 166, 255)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(123, 104, 238)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(88, 166, 255)),
 })
 GlowGrad.Rotation = 45
 GlowGrad.Parent = Glow
@@ -223,7 +223,7 @@ local PanelCorner = Instance.new("UICorner")
 PanelCorner.CornerRadius = UDim.new(0, 18)
 PanelCorner.Parent = Panel
 local PanelStroke = Instance.new("UIStroke")
-PanelStroke.Color = Color3.fromRGB(212, 175, 55)
+PanelStroke.Color = Color3.fromRGB(88, 166, 255)
 PanelStroke.Thickness = 1.5
 PanelStroke.Transparency = 0.3
 PanelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -234,7 +234,7 @@ Title.Size = UDim2.new(1, -40, 0, 34)
 Title.Position = UDim2.new(0, 20, 0, 18)
 Title.BackgroundTransparency = 1
 Title.Text = COMMUNITY_NAME
-Title.TextColor3 = Color3.fromRGB(212, 175, 55)
+Title.TextColor3 = Color3.fromRGB(88, 166, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 22
 Title.TextXAlignment = Enum.TextXAlignment.Left
@@ -270,7 +270,7 @@ PercentLabel.Size = UDim2.new(0, 80, 0, 20)
 PercentLabel.Position = UDim2.new(1, -100, 0, 86)
 PercentLabel.BackgroundTransparency = 1
 PercentLabel.Text = "0%"
-PercentLabel.TextColor3 = Color3.fromRGB(212, 175, 55)
+PercentLabel.TextColor3 = Color3.fromRGB(88, 166, 255)
 PercentLabel.Font = Enum.Font.GothamBold
 PercentLabel.TextSize = 12
 PercentLabel.TextXAlignment = Enum.TextXAlignment.Right
@@ -280,7 +280,7 @@ PercentLabel.Parent = Panel
 local BarBg = Instance.new("Frame")
 BarBg.Size = UDim2.new(1, -40, 0, 8)
 BarBg.Position = UDim2.new(0, 20, 0, 116)
-BarBg.BackgroundColor3 = Color3.fromRGB(55, 55, 63)
+BarBg.BackgroundColor3 = Color3.fromRGB(65, 80, 108)
 BarBg.BorderSizePixel = 0
 BarBg.ZIndex = 4
 BarBg.Parent = Panel
@@ -290,7 +290,7 @@ BarBgCorner.Parent = BarBg
 
 local BarFill = Instance.new("Frame")
 BarFill.Size = UDim2.new(0, 0, 1, 0)
-BarFill.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+BarFill.BackgroundColor3 = Color3.fromRGB(88, 166, 255)
 BarFill.BorderSizePixel = 0
 BarFill.ZIndex = 5
 BarFill.Parent = BarBg
@@ -300,7 +300,7 @@ BarFillCorner.Parent = BarFill
 local BarFillGrad = Instance.new("UIGradient")
 BarFillGrad.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 215, 120)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 175, 55)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(88, 166, 255)),
 })
 BarFillGrad.Parent = BarFill
 
@@ -319,7 +319,7 @@ StatusLabel.Parent = Panel
 local Spinner = Instance.new("Frame")
 Spinner.Size = UDim2.new(0, 10, 0, 10)
 Spinner.Position = UDim2.new(1, -30, 0, 144)
-Spinner.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+Spinner.BackgroundColor3 = Color3.fromRGB(88, 166, 255)
 Spinner.BorderSizePixel = 0
 Spinner.ZIndex = 4
 Spinner.Parent = Panel

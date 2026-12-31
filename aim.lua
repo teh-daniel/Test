@@ -757,14 +757,6 @@ local savedPositions = {
     combo2 = UDim2.new(0.5, 10, 0.5, -22),
 }
 
-local aimPersist = (TH.GetSettingsData and TH.GetSettingsData()) or {}
-local savedAimUi = type(aimPersist.ui) == "table" and type(aimPersist.ui.aimGuis) == "table" and aimPersist.ui.aimGuis or {}
-for id, p in pairs(savedAimUi) do
-    if type(p) == "table" and savedPositions[id] then
-        savedPositions[id] = UDim2.new(p[1] or 0.5, p[2] or 0, p[3] or 0.5, p[4] or 0)
-    end
-end
-local function packUDim2(u) return {u.X.Scale, u.X.Offset, u.Y.Scale, u.Y.Offset} end
 local function updateAimLockVisuals()
     for _, ref in pairs(aimGuiRefs) do
         if ref and ref.gui and ref.gui.Parent and ref.refresh then ref.refresh() end
@@ -931,7 +923,6 @@ local function createAimGui(id, title, fireFunc)
             didMove = true
             frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
             savedPositions[id] = frame.Position
-            if TH._settingChanged then TH._settingChanged() end
         end
     end)
     UserInputService.InputEnded:Connect(function(input)
@@ -1293,7 +1284,7 @@ ConfigLayout.Padding = UDim.new(0, 6)
 ConfigLayout.Parent = ComboConfigRow
 
 local FIXED_SLOTS = 5
-local COMBO_SAVE = "TH_ComboDeck.json" -- legacy import only; unified settings are stored by gui.lua
+local COMBO_SAVE = "TH_ComboDeck.json"
 local HttpService = game:GetService("HttpService")
 local comboRunning = {[1] = false, [2] = false}
 local COMBO_COOLDOWN = 0.7
@@ -1306,21 +1297,15 @@ local comboState = {
 local function canFile() return type(readfile) == "function" and type(writefile) == "function" end
 
 local function saveComboCfg()
-    if TH and type(TH.SaveSettings) == "function" then task.delay(0.2, function() TH.SaveSettings() end) end
+    if not canFile() then return end
+    task.delay(0.5, function()
+        local data = {}
+        for i = 1, 2 do data[i] = {slots = comboState[i].slots} end
+        pcall(function() writefile(COMBO_SAVE, HttpService:JSONEncode(data)) end)
+    end)
 end
 
 local function loadComboCfg()
-local sharedSettings = (TH.GetSettingsData and TH.GetSettingsData()) or {}
-local sharedCombo = type(sharedSettings.combo) == "table" and sharedSettings.combo or {}
-for i = 1, 2 do
-    local saved = sharedCombo[i] or sharedCombo[tostring(i)]
-    if type(saved) == "table" then
-        if type(saved.slots) == "table" then for s = 1, FIXED_SLOTS do if type(saved.slots[s]) == "string" then comboState[i].slots[s] = saved.slots[s] end end end
-        if type(saved.toggleOn) == "boolean" then comboState[i].toggleOn = saved.toggleOn end
-        if type(saved.locked) == "boolean" then comboState[i].locked = saved.locked end
-    end
-end
-
     if not canFile() then return end
     local ok, raw = pcall(function()
         if type(isfile) == "function" and not isfile(COMBO_SAVE) then return nil end
@@ -1911,7 +1896,6 @@ local function createComboExecGui(idx)
             didMove = true
             frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
             savedPositions["combo" .. idx] = frame.Position
-            if TH._settingChanged then TH._settingChanged() end
         end
     end)
     UserInputService.InputEnded:Connect(function(input)
@@ -1971,7 +1955,6 @@ for idx = 1, 2 do
     local cfg = comboState[idx]
     cfg.toggleBtn.MouseButton1Click:Connect(function()
         cfg.toggleOn = not cfg.toggleOn
-        saveComboCfg()
         if cfg.toggleOn then
             cfg.toggleBtn.Text = "⚡ COMBO " .. idx .. ": ON"
             cfg.toggleBtn.BackgroundColor3 = tAim.accent
@@ -2086,68 +2069,9 @@ do
     TH._comboGuiSliders = {comboSizeSlider, comboAlphaSlider}
 end
 
-TH._captureComboSettings = function()
-    local data = TH.GetSettingsData and TH.GetSettingsData()
-    if not data then return end
-    data.combo = data.combo or {}
-    for i = 1, 2 do
-        data.combo[i] = {slots = comboState[i].slots, toggleOn = comboState[i].toggleOn, locked = comboState[i].locked}
-    end
-    data.ui = data.ui or {}
-    data.ui.aimGuis = {}
-    for id, pos in pairs(savedPositions) do data.ui.aimGuis[id] = packUDim2(pos) end
-    data.values = data.values or {}
-    data.values["aim:guiSize"] = guiAimSize
-    data.values["aim:guiAlpha"] = guiAimAlpha
-    data.values["combo:guiSize"] = guiComboSize
-    data.values["combo:guiAlpha"] = guiComboAlpha
-    data.values["aim:mode"] = aimMode
-end
-TH._restoreComboSettings = function()
-    local data = TH.GetSettingsData and TH.GetSettingsData() or {}
-    local vals = data.values or {}
-    if type(vals["aim:guiSize"]) == "number" then guiAimSize = vals["aim:guiSize"] end
-    if type(vals["aim:guiAlpha"]) == "number" then guiAimAlpha = vals["aim:guiAlpha"] end
-    if type(vals["combo:guiSize"]) == "number" then guiComboSize = vals["combo:guiSize"] end
-    if type(vals["combo:guiAlpha"]) == "number" then guiComboAlpha = vals["combo:guiAlpha"] end
-    if vals["aim:mode"] == "target" or vals["aim:mode"] == "shiftlock" then aimMode = vals["aim:mode"]; TH.aim.mode = aimMode; updateModeVisuals() end
-    local saved = data.combo or {}
-    for i = 1, 2 do
-        local item = saved[i] or saved[tostring(i)]
-        if type(item) == "table" then
-            if type(item.slots) == "table" then for s = 1, FIXED_SLOTS do if type(item.slots[s]) == "string" then comboState[i].slots[s] = item.slots[s] end end end
-            comboState[i].locked = item.locked == true
-            if item.toggleOn == true and not comboState[i].toggleOn then comboState[i].toggleBtn:Activate() end
-        end
-    end
-    for _, ref in pairs(aimGuiRefs) do if ref.frame then applyGuiLook(ref.frame, guiAimSize, guiAimAlpha) end end
-end
-
 updateModeVisuals()
 
--- Register floating GUI sizing/opacity sliders and aim mode through shared persistence.
-TH.RegisterSetting("aim:guiSize", function() return guiAimSize end, function(v) if type(v) == "number" then guiAimSize = math.clamp(v,60,200) end end)
-TH.RegisterSetting("aim:guiAlpha", function() return guiAimAlpha end, function(v) if type(v) == "number" then guiAimAlpha = math.clamp(v,0,100) end end)
-TH.RegisterSetting("combo:guiSize", function() return guiComboSize end, function(v) if type(v) == "number" then guiComboSize = math.clamp(v,60,200) end end)
-TH.RegisterSetting("combo:guiAlpha", function() return guiComboAlpha end, function(v) if type(v) == "number" then guiComboAlpha = math.clamp(v,0,100) end end)
-TH.RegisterSetting("aim:mode", function() return aimMode end, function(v) if v == "target" or v == "shiftlock" then aimMode = v; TH.aim.mode = v; updateModeVisuals() end end)
-
--- Restore toggle states only after their GUI builders and click handlers exist.
-for i = 1, 2 do
-    if comboState[i].toggleOn then
-        local cfg = comboState[i]
-        cfg.toggleBtn.Text = "⚡ COMBO " .. i .. ": ON"
-        cfg.toggleBtn.BackgroundColor3 = tAim.accent
-        cfg.toggleBtn.TextColor3 = tAim.tabSelectedText
-        tween(cfg.btnStroke, 0.2, {Color = Color3.fromRGB(255, 255, 255), Transparency = 0})
-        createComboExecGui(i)
-    end
-end
-if TH._comboGuiSliders then
-    for _, slider in ipairs(TH._comboGuiSliders) do slider.frame.Visible = comboState[1].toggleOn or comboState[2].toggleOn end
-end
-
- table.insert(TH.themeRefreshers, function(t)
+table.insert(TH.themeRefreshers, function(t)
     AimHeader.TextColor3 = t.accent
     ModeSectionLbl.TextColor3 = t.subText
     TargetSectionLbl.TextColor3 = t.subText
