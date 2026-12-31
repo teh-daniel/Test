@@ -1,4 +1,4 @@
--- TeungHeui unified settings persistence (executor file APIs are optional).
+-- TeungHeui settings: one Auto Save switch + optional per-category selection.
 local genv = (typeof(getgenv) == "function" and getgenv()) or _G
 local TH = genv.TeungHeui
 assert(TH and TH.MainGui, "setting.lua requires gui.lua")
@@ -9,48 +9,67 @@ local FILE_NAME = "TeungHeui_Settings_v6.json"
 local CATEGORIES = {"Features", "Combo", "AimGUI", "GUI", "Transparency", "Loveboard"}
 local Settings = {
     Initialized = true,
-    MasterEnabled = true,
     AutoSave = true,
     Categories = {},
     Registry = {},
     Saved = {},
     Loading = false,
+    _savePending = false,
 }
-for _, name in ipairs(CATEGORIES) do Settings.Categories[name] = true end
+for _, category in ipairs(CATEGORIES) do Settings.Categories[category] = true end
 TH.Settings = Settings
 
 local function canRead() return type(readfile) == "function" end
 local function canWrite() return type(writefile) == "function" end
-local function fileExists()
+local function exists()
     if type(isfile) == "function" then
         local ok, result = pcall(isfile, FILE_NAME)
         return ok and result == true
     end
     return canRead()
 end
-local function encode(data) return HttpService:JSONEncode(data) end
-local function decode(raw)
-    local ok, value = pcall(function() return HttpService:JSONDecode(raw) end)
-    if ok and type(value) == "table" then return value end
+local function readSnapshot()
+    if not canRead() or not exists() then return nil end
+    local ok, raw = pcall(readfile, FILE_NAME)
+    if not ok or type(raw) ~= "string" then return nil end
+    local decoded, data = pcall(function() return HttpService:JSONDecode(raw) end)
+    if decoded and type(data) == "table" then return data end
+    warn("[TeungHeui] Saved settings file is invalid JSON; defaults will be used.")
     return nil
+end
+local function writeData(data)
+    if not canWrite() then return false, "Executor writefile() is unavailable" end
+    local ok, err = pcall(function() writefile(FILE_NAME, HttpService:JSONEncode(data)) end)
+    if not ok then return false, tostring(err) end
+    return true
+end
+local function clearSnapshot()
+    if type(delfile) == "function" and exists() then
+        local ok, err = pcall(delfile, FILE_NAME)
+        if ok then return end
+        warn("[TeungHeui] Could not remove saved settings: " .. tostring(err))
+    end
+    if canWrite() then
+        -- Store only a disabled marker, never feature values, so the next run cannot restore stale data.
+        local ok, err = writeData({version = 2, autoSave = false, categories = {}, categoryEnabled = {}})
+        if not ok then warn("[TeungHeui] Could not disable saved settings: " .. tostring(err)) end
+    end
 end
 
 function Settings.IsCategoryEnabled(category)
-    return Settings.MasterEnabled and Settings.Categories[category] == true
+    return Settings.AutoSave and Settings.Categories[category] == true
 end
 function Settings.Register(category, key, getter, setter)
     assert(Settings.Categories[category] ~= nil, "Unknown settings category: " .. tostring(category))
     assert(type(key) == "string" and type(getter) == "function", "Invalid setting registration")
     local id = category .. "." .. key
     Settings.Registry[id] = {category = category, getter = getter, setter = setter}
-    if Settings.IsCategoryEnabled(category) and type(setter) == "function" then
-        local stored = Settings.Saved[category]
-        if type(stored) == "table" and stored[key] ~= nil then
-            Settings.Loading = true
-            local ok, err = pcall(setter, stored[key])
-            Settings.Loading = false
-            if not ok then warn("[TeungHeui] Restore " .. id .. " failed: " .. tostring(err)) end
-        end
+    local values = Settings.Saved[category]
+    if Settings.IsCategoryEnabled(category) and type(values) == "table" and values[key] ~= nil and type(setter) == "function" then
+        Settings.Loading = true
+        local ok, err = pcall(setter, values[key])
+        Settings.Loading = false
+        if not ok then warn("[TeungHeui] Restore " .. id .. " failed: " .. tostring(err)) end
     end
 end
 function Settings.Set(category, key, value)
@@ -60,39 +79,38 @@ function Settings.Set(category, key, value)
         local ok, err = pcall(entry.setter, value)
         if not ok then warn("[TeungHeui] Set " .. category .. "." .. key .. " failed: " .. tostring(err)); return false end
     end
+    Settings.MarkChanged()
     return true
 end
+local currentFingerprint
 function Settings.SaveNow()
-    if not Settings.MasterEnabled then return false, "Master Save Setting is disabled" end
-    if not canWrite() then return false, "Executor writefile API unavailable" end
-    local data = {version = 1, master = true, autoSave = Settings.AutoSave, categoryEnabled = {}, categories = {}, savedAt = os.time()}
+    if not Settings.AutoSave then return false, "Auto Save is disabled" end
+    local data = {version = 2, autoSave = true, categoryEnabled = {}, categories = {}, savedAt = os.time()}
     for _, category in ipairs(CATEGORIES) do
-        data.categoryEnabled[category] = Settings.Categories[category] == true
-        if Settings.Categories[category] then
+        local enabled = Settings.Categories[category] == true
+        data.categoryEnabled[category] = enabled
+        if enabled then
             local values = {}
-            -- Registry keys are encoded in their ids to avoid relying on mutable external tables.
             for id, entry in pairs(Settings.Registry) do
                 if entry.category == category then
                     local key = id:sub(#category + 2)
                     local ok, value = pcall(entry.getter)
-                    if ok and value ~= nil then values[key] = value end
+                    if ok and value ~= nil then
+                        local serializable, encoded = pcall(function() return HttpService:JSONEncode(value) end)
+                        if serializable then values[key] = value else warn("[TeungHeui] Skipped unserializable setting " .. id) end
+                    elseif not ok then warn("[TeungHeui] Read setting " .. id .. " failed: " .. tostring(value)) end
                 end
             end
             data.categories[category] = values
         end
     end
-    local ok, err = pcall(function() writefile(FILE_NAME, encode(data)) end)
-    if not ok then return false, tostring(err) end
-    return true
+    local ok, err = writeData(data)
+    if ok then Settings._lastFingerprint = currentFingerprint() end
+    return ok, err
 end
 function Settings.Load()
-    if not Settings.MasterEnabled or not canRead() or not fileExists() then return false end
-    local ok, raw = pcall(readfile, FILE_NAME)
-    if not ok or type(raw) ~= "string" then return false end
-    local data = decode(raw)
-    if not data or type(data.categories) ~= "table" then return false end
-    Settings.Saved = data.categories
-    if type(data.autoSave) == "boolean" then Settings.AutoSave = data.autoSave end
+    local data = readSnapshot()
+    if type(data) ~= "table" or data.autoSave ~= true or type(data.categories) ~= "table" then return false end
     if type(data.categoryEnabled) == "table" then
         for _, category in ipairs(CATEGORIES) do
             if type(data.categoryEnabled[category]) == "boolean" then
@@ -100,185 +118,205 @@ function Settings.Load()
             end
         end
     end
-    for id, entry in pairs(Settings.Registry) do
-        local key = id:sub(#entry.category + 2)
-        local values = data.categories[entry.category]
-        if Settings.IsCategoryEnabled(entry.category) and type(values) == "table" and values[key] ~= nil and type(entry.setter) == "function" then
-            Settings.Loading = true
-            local restored, err = pcall(entry.setter, values[key])
-            Settings.Loading = false
-            if not restored then warn("[TeungHeui] Restore " .. id .. " failed: " .. tostring(err)) end
-        end
-    end
+    Settings.AutoSave = true
+    Settings.Saved = data.categories
     return true
 end
-function Settings.Reset()
-    Settings.Saved = {}
-    Settings.AutoSave = true
-    for _, category in ipairs(CATEGORIES) do Settings.Categories[category] = true end
-    if type(delfile) == "function" and fileExists() then
-        pcall(delfile, FILE_NAME)
-    elseif canWrite() then
-        local defaults = {version = 1, master = true, autoSave = true, categoryEnabled = {}, categories = {}, savedAt = os.time()}
-        for _, category in ipairs(CATEGORIES) do defaults.categoryEnabled[category] = true end
-        local ok, err = pcall(function() writefile(FILE_NAME, encode(defaults)) end)
-        if not ok then warn("[TeungHeui] Reset settings failed: " .. tostring(err)) end
+function Settings.SetAutoSave(enabled)
+    Settings.AutoSave = enabled == true
+    if not Settings.AutoSave then
+        for _, category in ipairs(CATEGORIES) do Settings.Categories[category] = false end
+        Settings.Saved = {}
+        clearSnapshot()
+    else
+        for _, category in ipairs(CATEGORIES) do Settings.Categories[category] = true end
+        Settings.MarkChanged()
     end
+end
+function Settings.SetCategory(category, enabled)
+    if Settings.Categories[category] == nil then return false end
+    Settings.Categories[category] = enabled == true
+    if Settings.AutoSave then Settings.MarkChanged() end
+    return true
 end
 function Settings.MarkChanged()
-    if Settings.AutoSave and Settings.MasterEnabled and not Settings.Loading then
-        if Settings._savePending then return end
-        Settings._savePending = true
-        task.delay(1, function()
-            Settings._savePending = false
-            if Settings.AutoSave and Settings.MasterEnabled then
-                local ok, err = Settings.SaveNow()
-                if not ok then warn("[TeungHeui] Auto-save failed: " .. tostring(err)) end
-            end
-        end)
-    end
+    if not Settings.AutoSave or Settings.Loading or Settings._savePending then return end
+    Settings._savePending = true
+    task.delay(0.65, function()
+        Settings._savePending = false
+        if Settings.AutoSave then
+            local ok, err = Settings.SaveNow()
+            if not ok then warn("[TeungHeui] Auto-save failed: " .. tostring(err)) end
+        end
+    end)
 end
 
--- Load the snapshot before feature modules register. Register() applies matching values later.
+-- Poll registered values as a fallback for older controls that do not call MarkChanged().
+-- This is throttled and only writes when the serialized values actually differ.
+currentFingerprint = function()
+    local snapshot = {categoryEnabled = {}, categories = {}}
+    for _, category in ipairs(CATEGORIES) do
+        local enabled = Settings.Categories[category] == true
+        snapshot.categoryEnabled[category] = enabled
+        if enabled then
+            local values = {}
+            for id, entry in pairs(Settings.Registry) do
+                if entry.category == category then
+                    local key = id:sub(#category + 2)
+                    local ok, value = pcall(entry.getter)
+                    if ok and value ~= nil then
+                        local serializable, encoded = pcall(function() return HttpService:JSONEncode(value) end)
+                        if serializable then values[key] = encoded end
+                    end
+                end
+            end
+            snapshot.categories[category] = values
+        end
+    end
+    local ok, encoded = pcall(function() return HttpService:JSONEncode(snapshot) end)
+    return ok and encoded or nil
+end
+
+task.spawn(function()
+    task.wait(5)
+    Settings._lastFingerprint = currentFingerprint()
+    while TH.MainGui and TH.MainGui.Parent do
+        task.wait(1.25)
+        if Settings.AutoSave and not Settings.Loading then
+            local fingerprint = currentFingerprint()
+            if fingerprint and Settings._lastFingerprint and fingerprint ~= Settings._lastFingerprint then
+                local ok, err = Settings.SaveNow()
+                if not ok then warn("[TeungHeui] Change scan save failed: " .. tostring(err)) end
+            end
+            Settings._lastFingerprint = fingerprint or Settings._lastFingerprint
+        end
+    end
+end)
+
+-- Read the existing snapshot before feature modules register their setters.
 Settings.Load()
 
 local page = TH.CreatePage("Settings")
 local theme = TH.Themes[TH.currentTheme]
-local function label(parent, text, y, height)
-    local obj = Instance.new("TextLabel")
-    obj.Size = UDim2.new(1, -8, 0, height or 18)
-    obj.Position = UDim2.new(0, 4, 0, y)
-    obj.BackgroundTransparency = 1
-    obj.Text = text
-    obj.TextColor3 = theme.accent
-    obj.Font = Enum.Font.GothamBold
-    obj.TextSize = 10
-    obj.TextXAlignment = Enum.TextXAlignment.Left
-    obj.LayoutOrder = y == 0 and 1 or math.floor(y / 27) + 1
-    obj.Parent = parent
-    return obj
-end
-local function makeToggle(parent, text, value, callback, y)
+local function createToggle(parent, title, initial, callback, order)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, -8, 0, 25)
-    row.Position = UDim2.new(0, 4, 0, y)
+    row.Name = title:gsub("%W", "") .. "Row"
+    row.Size = UDim2.new(1, 0, 0, 24)
     row.BackgroundColor3 = theme.elementBackground
-    row.BackgroundTransparency = 0.2
+    row.BackgroundTransparency = 0.18
     row.BorderSizePixel = 0
-    row.LayoutOrder = math.floor((y + 6) / 27) + 1
+    row.LayoutOrder = order or 1
     row.Parent = parent
     TH.addCorner(row, 5)
-    TH.addStroke(row, theme.elementStroke, 1, 0.45)
-    local txt = Instance.new("TextLabel")
-    txt.Size = UDim2.new(1, -52, 1, 0)
-    txt.Position = UDim2.new(0, 8, 0, 0)
-    txt.BackgroundTransparency = 1
-    txt.Text = text
-    txt.TextColor3 = theme.text
-    txt.Font = Enum.Font.Gotham
-    txt.TextSize = 9
-    txt.TextXAlignment = Enum.TextXAlignment.Left
-    txt.Parent = row
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0, 34, 0, 17)
-    btn.Position = UDim2.new(1, -42, 0.5, -8)
-    btn.Text = value and "ON" or "OFF"
-    btn.TextSize = 8
-    btn.Font = Enum.Font.GothamBold
-    btn.TextColor3 = Color3.new(1, 1, 1)
-    btn.BackgroundColor3 = value and theme.accent or theme.elementStroke
-    btn.BorderSizePixel = 0
-    btn.Parent = row
-    TH.addCorner(btn, 8)
-    local current = value
-    btn.MouseButton1Click:Connect(function()
-        current = not current
-        btn.Text = current and "ON" or "OFF"
-        btn.BackgroundColor3 = current and theme.accent or theme.elementStroke
-        callback(current)
+    TH.addStroke(row, theme.elementStroke, 1, 0.5)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -54, 1, 0)
+    label.Position = UDim2.new(0, 8, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = title
+    label.TextColor3 = theme.text
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 9
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = row
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(0, 36, 0, 17)
+    button.Position = UDim2.new(1, -43, 0.5, -8)
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 8
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.BorderSizePixel = 0
+    button.Parent = row
+    TH.addCorner(button, 8)
+    local value = initial == true
+    local function refresh()
+        button.Text = value and "ON" or "OFF"
+        button.BackgroundColor3 = value and theme.accent or theme.elementStroke
+    end
+    button.MouseButton1Click:Connect(function()
+        value = not value
+        refresh()
+        callback(value)
     end)
-    return btn, row
+    refresh()
+    return {Set = function(v) value = v == true; refresh() end, Row = row}
 end
 
-label(page, "PERSISTENCE", 0, 18)
-local _, masterRow = makeToggle(page, "Master Save Setting", Settings.MasterEnabled, function(v)
-    Settings.MasterEnabled = v
-    Settings.MarkChanged()
-end, 21)
+local heading = Instance.new("TextLabel")
+heading.Size = UDim2.new(1, 0, 0, 17)
+heading.BackgroundTransparency = 1
+heading.Text = "SETTINGS / AUTO SAVE"
+heading.TextColor3 = theme.accent
+heading.Font = Enum.Font.GothamBold
+heading.TextSize = 10
+heading.TextXAlignment = Enum.TextXAlignment.Left
+heading.LayoutOrder = 1
+heading.Parent = page
+local categoryToggles = {}
+local masterToggle
+masterToggle = createToggle(page, "Tự động lưu cài đặt", Settings.AutoSave, function(value)
+    Settings.SetAutoSave(value)
+    masterToggle.Set(value)
+    for category, toggle in pairs(categoryToggles) do toggle.Set(Settings.Categories[category]) end
+end, 2)
 local expand = Instance.new("TextButton")
-expand.Size = UDim2.new(0, 22, 0, 18)
-expand.Position = UDim2.new(1, -70, 0.5, -9)
+expand.Size = UDim2.new(0, 20, 0, 18)
+expand.Position = UDim2.new(1, -27, 0, 18)
 expand.Text = "v"
-expand.TextSize = 10
 expand.Font = Enum.Font.GothamBold
+expand.TextSize = 10
 expand.TextColor3 = theme.accent
 expand.BackgroundColor3 = theme.elementBackground
 expand.BorderSizePixel = 0
-expand.Parent = masterRow
-TH.addCorner(expand, 5)
-local categoryFrame = Instance.new("Frame")
-categoryFrame.Size = UDim2.new(1, -8, 0, 0)
-categoryFrame.Position = UDim2.new(0, 4, 0, 51)
-categoryFrame.BackgroundTransparency = 1
-categoryFrame.ClipsDescendants = true
-categoryFrame.LayoutOrder = 4
-categoryFrame.Parent = page
+expand.LayoutOrder = 3
+expand.Parent = page
+TH.addCorner(expand, 4)
+local categoryPanel = Instance.new("Frame")
+categoryPanel.Size = UDim2.new(1, 0, 0, 0)
+categoryPanel.BackgroundTransparency = 1
+categoryPanel.ClipsDescendants = true
+categoryPanel.LayoutOrder = 4
+categoryPanel.Parent = page
 local categoryLayout = Instance.new("UIListLayout")
 categoryLayout.Padding = UDim.new(0, 3)
-categoryLayout.Parent = categoryFrame
+categoryLayout.SortOrder = Enum.SortOrder.LayoutOrder
+categoryLayout.Parent = categoryPanel
+for index, category in ipairs(CATEGORIES) do
+    categoryToggles[category] = createToggle(categoryPanel, category, Settings.Categories[category], function(value)
+        if not Settings.AutoSave then categoryToggles[category].Set(false); return end
+        Settings.SetCategory(category, value)
+    end, index)
+end
 local expanded = false
-local function updateCategoryFrame()
-    categoryFrame.Size = UDim2.new(1, -8, 0, expanded and (#CATEGORIES * 28) or 0)
+local function updateExpanded()
+    expanded = not expanded
+    categoryPanel.Size = UDim2.new(1, 0, 0, expanded and (#CATEGORIES * 27) or 0)
     expand.Text = expanded and "^" or "v"
 end
-expand.MouseButton1Click:Connect(function() expanded = not expanded; updateCategoryFrame() end)
-for index, category in ipairs(CATEGORIES) do
-    makeToggle(categoryFrame, category, Settings.Categories[category], function(v)
-        Settings.Categories[category] = v
-        Settings.MarkChanged()
-    end, (index - 1) * 28)
-end
-local actionsY = 56 + #CATEGORIES * 28
-makeToggle(page, "Auto Save", Settings.AutoSave, function(v)
-    Settings.AutoSave = v
-    Settings.MarkChanged()
-end, actionsY)
-local function actionButton(text, x, callback)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0.5, -7, 0, 26)
-    btn.Position = UDim2.new(x, x == 0 and 4 or 3, 0, actionsY + 31)
-    btn.BackgroundColor3 = theme.elementBackground
-    btn.TextColor3 = theme.accent
-    btn.Text = text
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 9
-    btn.BorderSizePixel = 0
-    btn.LayoutOrder = 10
-    btn.Parent = page
-    TH.addCorner(btn, 5)
-    TH.addStroke(btn, theme.elementStroke, 1, 0.4)
-    btn.MouseButton1Click:Connect(callback)
-end
-local SettingsStatus = label(page, "Ready", actionsY + 60, 16)
-SettingsStatus.TextColor3 = theme.subText
-Settings.StatusLabel = SettingsStatus
-actionButton("Save Now", 0, function()
-    local ok, err = Settings.SaveNow()
-    SettingsStatus.Text = ok and "Settings saved" or ("Save failed: " .. tostring(err))
-    SettingsStatus.TextColor3 = ok and theme.accent or Color3.fromRGB(255, 100, 100)
-end)
-actionButton("Reset Settings", 0.5, function()
-    Settings.Reset()
-    SettingsStatus.Text = "Saved settings cleared"
-    SettingsStatus.TextColor3 = theme.subText
-end)
+expand.MouseButton1Click:Connect(updateExpanded)
 
--- Persist geometry using JSON-safe scalar components.
+-- Keep the arrow beside the single master toggle without adding extra actions/buttons.
+expand.Parent = masterToggle.Row
+expand.Position = UDim2.new(1, -67, 0.5, -9)
+masterToggle.Row:FindFirstChildWhichIsA("TextLabel").Size = UDim2.new(1, -80, 1, 0)
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, 0, 0, 16)
+status.BackgroundTransparency = 1
+status.Text = canWrite() and "Tự lưu khi có thay đổi" or "Executor không hỗ trợ writefile()"
+status.TextColor3 = theme.subText
+status.Font = Enum.Font.Gotham
+status.TextSize = 8
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.LayoutOrder = 5
+status.Parent = page
+Settings.StatusLabel = status
+
 local mainFrame = TH.MainFrame
 if mainFrame then
     Settings.Register("GUI", "position", function()
         local p = mainFrame.Position
-        return {xs = p.X.Scale, xo = p.X.Offset, ys = p.Y.Scale, yo = p.Y.Offset}
+        return {xs=p.X.Scale, xo=p.X.Offset, ys=p.Y.Scale, yo=p.Y.Offset}
     end, function(v)
         if type(v) == "table" and mainFrame.Parent then
             mainFrame.Position = UDim2.new(tonumber(v.xs) or 0.5, tonumber(v.xo) or -280, tonumber(v.ys) or 0.5, tonumber(v.yo) or -155)
@@ -288,7 +326,7 @@ if mainFrame then
     end)
     Settings.Register("GUI", "size", function()
         local z = mainFrame.Size
-        return {xs = z.X.Scale, xo = z.X.Offset, ys = z.Y.Scale, yo = z.Y.Offset}
+        return {xs=z.X.Scale, xo=z.X.Offset, ys=z.Y.Scale, yo=z.Y.Offset}
     end, function(v)
         if type(v) == "table" and mainFrame.Parent then
             mainFrame.Size = UDim2.new(tonumber(v.xs) or 0, tonumber(v.xo) or 560, tonumber(v.ys) or 0, tonumber(v.yo) or 310)

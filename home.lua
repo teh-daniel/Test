@@ -1,175 +1,267 @@
 local TH = getgenv().TeungHeui
-assert(TH and TH.MainGui, "home.lua requires gui.lua")
+assert(TH and TH.MainGui, "")
 
 local Players = TH.Players
 local Player = TH.Player
 local Themes = TH.Themes
-local MarketplaceService = TH.MarketplaceService or game:GetService("MarketplaceService")
-local RunService = TH.RunService
-local Version = TH.Version or "unknown"
+local tween = TH.tween
+local addCorner = TH.addCorner
+local addStroke = TH.addStroke
+local Version = TH.Version
+
+local MarketplaceService = game:GetService("MarketplaceService")
+
 local HomePage = TH.CreatePage("Home")
-local theme = Themes[TH.currentTheme]
+local t0 = Themes[TH.currentTheme]
 
-local columns = Instance.new("Frame")
-columns.Name = "HomeColumns"
-columns.Size = UDim2.new(1, -8, 0, 196)
-columns.Position = UDim2.new(0, 4, 0, 4)
-columns.BackgroundTransparency = 1
-columns.Parent = HomePage
+local ProfileRow = Instance.new("Frame")
+ProfileRow.Size = UDim2.new(1, 0, 0, 54)
+ProfileRow.BackgroundColor3 = t0.elementBackground
+ProfileRow.BackgroundTransparency = 0.35
+ProfileRow.BorderSizePixel = 0
+ProfileRow.ZIndex = 5
+ProfileRow.Parent = HomePage
+addCorner(ProfileRow, 8)
+local ProfileStroke = addStroke(ProfileRow, t0.elementStroke, 1, 0.4)
 
-local function makePane(name, xScale, widthScale)
-    local pane = Instance.new("Frame")
-    pane.Name = name
-    pane.Size = UDim2.new(widthScale, -8, 1, 0)
-    pane.Position = UDim2.new(xScale, xScale == 0 and 0 or 4, 0, 0)
-    pane.BackgroundColor3 = theme.elementBackground
-    pane.BackgroundTransparency = 0.18
-    pane.BorderSizePixel = 0
-    pane.Parent = columns
-    TH.addCorner(pane, 8)
-    TH.addStroke(pane, theme.elementStroke, 1, 0.35)
-    local padding = Instance.new("UIPadding")
-    padding.PaddingLeft = UDim.new(0, 8)
-    padding.PaddingRight = UDim.new(0, 8)
-    padding.PaddingTop = UDim.new(0, 7)
-    padding.PaddingBottom = UDim.new(0, 6)
-    padding.Parent = pane
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 4)
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Parent = pane
-    return pane
-end
-local left = makePane("PlayerPane", 0, 0.5)
-local right = makePane("RuntimePane", 0.5, 0.5)
+local AvatarFrame = Instance.new("Frame")
+AvatarFrame.Size = UDim2.new(0, 42, 0, 42)
+AvatarFrame.Position = UDim2.new(0, 10, 0.5, 0)
+AvatarFrame.AnchorPoint = Vector2.new(0, 0.5)
+AvatarFrame.BackgroundColor3 = t0.elementBackground
+AvatarFrame.BorderSizePixel = 0
+AvatarFrame.ZIndex = 6
+AvatarFrame.Parent = ProfileRow
+addCorner(AvatarFrame, 999)
+addStroke(AvatarFrame, t0.accent, 1.5, 0.1)
 
-local function addHeader(parent, text, order)
-    local obj = Instance.new("TextLabel")
-    obj.Size = UDim2.new(1, 0, 0, 17)
-    obj.BackgroundTransparency = 1
-    obj.Text = text
-    obj.TextColor3 = theme.accent
-    obj.Font = Enum.Font.GothamBold
-    obj.TextSize = 10
-    obj.TextXAlignment = Enum.TextXAlignment.Left
-    obj.LayoutOrder = order
-    obj.Parent = parent
-    return obj
-end
-local function addInfo(parent, labelText, valueText, order)
+local AvatarImage = Instance.new("ImageLabel")
+AvatarImage.Size = UDim2.new(1, -4, 1, -4)
+AvatarImage.Position = UDim2.new(0.5, 0, 0.5, 0)
+AvatarImage.AnchorPoint = Vector2.new(0.5, 0.5)
+AvatarImage.BackgroundTransparency = 1
+AvatarImage.Image = "rbxthumb://type=AvatarHeadShot&id=" .. Player.UserId .. "&w=150&h=150"
+AvatarImage.ZIndex = 7
+AvatarImage.Parent = AvatarFrame
+addCorner(AvatarImage, 999)
+
+local DisplayNameLabel = Instance.new("TextLabel")
+DisplayNameLabel.Size = UDim2.new(1, -70, 0, 18)
+DisplayNameLabel.Position = UDim2.new(0, 62, 0, 8)
+DisplayNameLabel.BackgroundTransparency = 1
+DisplayNameLabel.Text = Player.DisplayName
+DisplayNameLabel.TextColor3 = t0.accent
+DisplayNameLabel.Font = Enum.Font.GothamBold
+DisplayNameLabel.TextSize = 13
+DisplayNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+DisplayNameLabel.ZIndex = 6
+DisplayNameLabel.Parent = ProfileRow
+
+local UsernameLabel = Instance.new("TextLabel")
+UsernameLabel.Size = UDim2.new(1, -70, 0, 14)
+UsernameLabel.Position = UDim2.new(0, 62, 0, 28)
+UsernameLabel.BackgroundTransparency = 1
+UsernameLabel.Text = "@" .. Player.Name
+UsernameLabel.TextColor3 = t0.subText
+UsernameLabel.Font = Enum.Font.Gotham
+UsernameLabel.TextSize = 11
+UsernameLabel.TextXAlignment = Enum.TextXAlignment.Left
+UsernameLabel.ZIndex = 6
+UsernameLabel.Parent = ProfileRow
+
+local StatusHeader = Instance.new("TextLabel")
+StatusHeader.Size = UDim2.new(1, 0, 0, 18)
+StatusHeader.BackgroundTransparency = 1
+StatusHeader.Text = "◆  Trạng thái hệ thống"
+StatusHeader.TextColor3 = t0.accent
+StatusHeader.Font = Enum.Font.GothamBold
+StatusHeader.TextSize = 11
+StatusHeader.TextXAlignment = Enum.TextXAlignment.Left
+StatusHeader.ZIndex = 5
+StatusHeader.Parent = HomePage
+
+local StatusRows = {}
+local function CreateStatusRow(labelText, valueText)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, 0, 0, 20)
-    row.BackgroundTransparency = 1
-    row.LayoutOrder = order
-    row.Parent = parent
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(0.43, -2, 1, 0)
-    label.BackgroundTransparency = 1
-    label.Text = labelText
-    label.TextColor3 = theme.subText
-    label.Font = Enum.Font.Gotham
-    label.TextSize = 8
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Parent = row
-    local value = Instance.new("TextLabel")
-    value.Size = UDim2.new(0.57, 0, 1, 0)
-    value.Position = UDim2.new(0.43, 2, 0, 0)
-    value.BackgroundTransparency = 1
-    value.Text = tostring(valueText or "—")
-    value.TextColor3 = theme.text
-    value.Font = Enum.Font.GothamMedium
-    value.TextSize = 8
-    value.TextXAlignment = Enum.TextXAlignment.Right
-    value.TextTruncate = Enum.TextTruncate.AtEnd
-    value.Parent = row
-    return value
+    row.Size = UDim2.new(1, 0, 0, 22)
+    row.BackgroundColor3 = Themes[TH.currentTheme].elementBackground
+    row.BackgroundTransparency = 0.4
+    row.BorderSizePixel = 0
+    row.ZIndex = 5
+    row.Parent = HomePage
+    addCorner(row, 6)
+    local s = addStroke(row, Themes[TH.currentTheme].elementStroke, 1, 0.55)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(0.5, -14, 1, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = labelText
+    lbl.TextColor3 = Themes[TH.currentTheme].subText
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 10
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.ZIndex = 6
+    lbl.Parent = row
+    local val = Instance.new("TextLabel")
+    val.Size = UDim2.new(0.5, -14, 1, 0)
+    val.Position = UDim2.new(0.5, 2, 0, 0)
+    val.BackgroundTransparency = 1
+    val.Text = valueText or "—"
+    val.TextColor3 = Themes[TH.currentTheme].accent
+    val.Font = Enum.Font.GothamBold
+    val.TextSize = 10
+    val.TextXAlignment = Enum.TextXAlignment.Right
+    val.ZIndex = 6
+    val.Parent = row
+    table.insert(StatusRows, {row = row, stroke = s, label = lbl, value = val})
+    return row, val
 end
 
-addHeader(left, "PLAYER / GAME", 1)
-local playerName = addInfo(left, "Username", Player.Name, 2)
-local displayName = addInfo(left, "Display", Player.DisplayName, 3)
-local userId = addInfo(left, "UserId", Player.UserId, 4)
-local playerCount = addInfo(left, "Players", #Players:GetPlayers(), 5)
-local placeId = addInfo(left, "PlaceId", game.PlaceId, 6)
-local gameName = addInfo(left, "Game", "Loading game info…", 7)
-local playerStatus = addInfo(left, "Status", "Checking…", 8)
+CreateStatusRow("Phiên bản", Version)
+CreateStatusRow("Updated On", "20-12-2026")
+CreateStatusRow("Admin", "TeungHeui🌻")
+CreateStatusRow("User ID", tostring(Player.UserId))
+local _, PlayerStateLabel = CreateStatusRow("Trạng thái", "Đang kiểm tra...")
 
-addHeader(right, "SCRIPT / RUNTIME", 1)
-local scriptName = addInfo(right, "Script", "TeungHeui", 2)
-local scriptVersion = addInfo(right, "Version", Version, 3)
-local initStatus = addInfo(right, "Initialization", "Loading modules…", 4)
-local compatibility = addInfo(right, "Compatibility", game.PlaceId == 11158043705 and "Supported" or "Unsupported", 5)
-local platform = addInfo(right, "Platform", RunService:IsStudio() and "Studio" or "Live client", 6)
-local job = addInfo(right, "Server", tostring(game.JobId):sub(1, 12), 7)
-local fps = addInfo(right, "Runtime", "Active", 8)
-TH.Home = TH.Home or {}
-function TH.Home.SetInitializationStatus(value)
-    if initStatus and initStatus.Parent then initStatus.Text = tostring(value) end
-end
+local GameHeader = Instance.new("TextLabel")
+GameHeader.Size = UDim2.new(1, 0, 0, 18)
+GameHeader.BackgroundTransparency = 1
+GameHeader.Text = "◆  Thông tin game"
+GameHeader.TextColor3 = t0.accent
+GameHeader.Font = Enum.Font.GothamBold
+GameHeader.TextSize = 11
+GameHeader.TextXAlignment = Enum.TextXAlignment.Left
+GameHeader.ZIndex = 5
+GameHeader.Parent = HomePage
 
-local function updatePlayerStatus()
-    local character = Player.Character
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not character then playerStatus.Text = "No character"
-    elseif humanoid and humanoid.Health <= 0 then playerStatus.Text = "Down / dead"
-    elseif humanoid then playerStatus.Text = "Alive"
-    else playerStatus.Text = "Character loading" end
-end
-updatePlayerStatus()
-Player.CharacterAdded:Connect(function(character)
-    updatePlayerStatus()
-    local humanoid = character:WaitForChild("Humanoid", 8)
-    if humanoid then humanoid.HealthChanged:Connect(updatePlayerStatus) end
-end)
-Player.CharacterRemoving:Connect(function() playerStatus.Text = "Respawning" end)
-local humanoidNow = Player.Character and Player.Character:FindFirstChildOfClass("Humanoid")
-if humanoidNow then humanoidNow.HealthChanged:Connect(updatePlayerStatus) end
-
-local function updatePlayerCount() playerCount.Text = tostring(#Players:GetPlayers()) end
-Players.PlayerAdded:Connect(updatePlayerCount)
-Players.PlayerRemoving:Connect(updatePlayerCount)
+local GameNameLabel = Instance.new("TextLabel")
+GameNameLabel.Size = UDim2.new(1, 0, 0, 20)
+GameNameLabel.BackgroundTransparency = 1
+GameNameLabel.Text = "🎮  Đang quét..."
+GameNameLabel.TextColor3 = t0.text
+GameNameLabel.Font = Enum.Font.GothamBold
+GameNameLabel.TextSize = 11
+GameNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+GameNameLabel.ZIndex = 5
+GameNameLabel.Parent = HomePage
 
 task.spawn(function()
     local ok, info = pcall(function()
         return MarketplaceService:GetProductInfo(game.PlaceId, Enum.InfoType.Asset)
     end)
     if ok and type(info) == "table" and type(info.Name) == "string" and info.Name ~= "" then
-        gameName.Text = info.Name
+        GameNameLabel.Text = "🎮  " .. info.Name
     elseif type(game.Name) == "string" and game.Name ~= "" then
-        gameName.Text = game.Name .. " (fallback)"
+        GameNameLabel.Text = "🎮  " .. game.Name .. " (fallback)"
     else
-        gameName.Text = "Game info unavailable"
+        GameNameLabel.Text = ok and "🎮  Không lấy được tên game" or "🎮  Lỗi tải thông tin game"
     end
 end)
 
-local fpsFrames, fpsElapsed = 0, 0
-local fpsConnection
-fpsConnection = RunService.Heartbeat:Connect(function(dt)
-    fpsFrames += 1
-    fpsElapsed += dt
-    if fpsElapsed >= 2 then
-        fps.Text = string.format("~%d FPS", math.floor(fpsFrames / fpsElapsed + 0.5))
-        fpsFrames, fpsElapsed = 0, 0
-    end
-    if not HomePage.Parent then
-        if fpsConnection then fpsConnection:Disconnect() end
-    end
-end)
+CreateStatusRow("Place ID", tostring(game.PlaceId))
+local _, OnlineCountLabel = CreateStatusRow("Người chơi trực tuyến", tostring(#Players:GetPlayers()))
+local _, TimeLabel = CreateStatusRow("Thời gian hiện tại", "")
+TimeLabel.Text = os.date("%H:%M:%S")
 
-table.insert(TH.themeRefreshers, function(t)
-    for _, pane in ipairs({left, right}) do
-        pane.BackgroundColor3 = t.elementBackground
-        local stroke = pane:FindFirstChildOfClass("UIStroke")
-        if stroke then stroke.Color = t.elementStroke end
-        for _, row in ipairs(pane:GetChildren()) do
-            if row:IsA("Frame") then
-                for _, child in ipairs(row:GetChildren()) do
-                    if child:IsA("TextLabel") then
-                        child.TextColor3 = child.TextXAlignment == Enum.TextXAlignment.Left and t.subText or t.text
-                    end
-                end
-            elseif row:IsA("TextLabel") then row.TextColor3 = t.accent end
+task.spawn(function()
+    while task.wait(5) do
+        if TimeLabel and TimeLabel.Parent then
+            TimeLabel.Text = os.date("%H:%M:%S")
+        else
+            break
         end
     end
 end)
+
+
+local function updateOnlineCount()
+    if OnlineCountLabel and OnlineCountLabel.Parent then
+        OnlineCountLabel.Text = tostring(#Players:GetPlayers())
+    end
+end
+Players.PlayerAdded:Connect(updateOnlineCount)
+Players.PlayerRemoving:Connect(updateOnlineCount)
+
+local healthConnection
+local function updatePlayerState()
+    if healthConnection then healthConnection:Disconnect(); healthConnection = nil end
+    local character = Player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not character then
+        PlayerStateLabel.Text = "Chưa có nhân vật"
+    elseif not humanoid then
+        PlayerStateLabel.Text = "Đang tải nhân vật"
+    elseif humanoid.Health <= 0 then
+        PlayerStateLabel.Text = "Đã bị hạ"
+    else
+        PlayerStateLabel.Text = "Đang sống"
+        healthConnection = humanoid.HealthChanged:Connect(function(health)
+            if PlayerStateLabel and PlayerStateLabel.Parent then
+                PlayerStateLabel.Text = health <= 0 and "Đã bị hạ" or "Đang sống"
+            end
+        end)
+    end
+end
+updatePlayerState()
+Player.CharacterAdded:Connect(function(character)
+    task.defer(function()
+        if character and character.Parent then
+            character:WaitForChild("Humanoid", 8)
+            updatePlayerState()
+        end
+    end)
+end)
+Player.CharacterRemoving:Connect(function()
+    if healthConnection then healthConnection:Disconnect(); healthConnection = nil end
+    if PlayerStateLabel and PlayerStateLabel.Parent then PlayerStateLabel.Text = "Đang hồi sinh" end
+end)
+
+-- Two-column Home layout: profile/status on the left, game/system details on the right.
+local HomeLeft = Instance.new("Frame")
+HomeLeft.Name = "HomeLeft"
+HomeLeft.Size = UDim2.new(0.49, -4, 1, 0)
+HomeLeft.Position = UDim2.new(0, 0, 0, 0)
+HomeLeft.BackgroundTransparency = 1
+HomeLeft.BorderSizePixel = 0
+HomeLeft.Parent = HomePage
+local HomeRight = Instance.new("Frame")
+HomeRight.Name = "HomeRight"
+HomeRight.Size = UDim2.new(0.51, -4, 1, 0)
+HomeRight.Position = UDim2.new(0.49, 8, 0, 0)
+HomeRight.BackgroundTransparency = 1
+HomeRight.BorderSizePixel = 0
+HomeRight.Parent = HomePage
+local function stackColumn(parent, objects, spacing)
+    local y = 0
+    for _, obj in ipairs(objects) do
+        obj.Parent = parent
+        obj.Position = UDim2.new(0, 0, 0, y)
+        obj.Size = UDim2.new(1, 0, 0, obj.Size.Y.Offset)
+        y = y + obj.Size.Y.Offset + spacing
+    end
+end
+stackColumn(HomeLeft, {ProfileRow, StatusHeader, StatusRows[1].row, StatusRows[2].row, StatusRows[3].row, StatusRows[4].row, StatusRows[5].row}, 4)
+stackColumn(HomeRight, {GameHeader, GameNameLabel, StatusRows[6].row, StatusRows[7].row, StatusRows[8].row}, 4)
+
+table.insert(TH.themeRefreshers, function(t)
+    StatusHeader.TextColor3 = t.accent
+    GameHeader.TextColor3 = t.accent
+    ProfileRow.BackgroundColor3 = t.elementBackground
+    ProfileRow.BackgroundTransparency = t.elementTransparency
+    ProfileStroke.Color = t.elementStroke
+    DisplayNameLabel.TextColor3 = t.accent
+    UsernameLabel.TextColor3 = t.subText
+    for _, r in ipairs(StatusRows) do
+        r.row.BackgroundColor3 = t.elementBackground
+        r.row.BackgroundTransparency = math.min(1, t.elementTransparency + 0.05)
+        r.stroke.Color = t.elementStroke
+        r.label.TextColor3 = t.subText
+        r.value.TextColor3 = t.accent
+    end
+    GameNameLabel.TextColor3 = t.text
+    if HotkeyHint then
+        HotkeyHint.TextColor3 = t.subText
+    end
+end)
+
 TH.SetActivePage("Home")
