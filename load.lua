@@ -192,15 +192,15 @@ LoadGui.DisplayOrder = 999999
 LoadGui.Parent = PlayerGui
 
 local Glow = Instance.new("Frame")
-Glow.Size = UDim2.new(0, 580, 0, 260)
-Glow.Position = UDim2.new(0.5, -290, 0.5, -130)
+Glow.Size = UDim2.new(0, 520, 0, 220)
+Glow.Position = UDim2.new(0.5, -260, 0.5, -110)
 Glow.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
 Glow.BackgroundTransparency = 0.92
 Glow.BorderSizePixel = 0
 Glow.ZIndex = 2
 Glow.Parent = LoadGui
 local GlowCorner = Instance.new("UICorner")
-GlowCorner.CornerRadius = UDim.new(0, 28)
+GlowCorner.CornerRadius = UDim.new(0, 24)
 GlowCorner.Parent = Glow
 local GlowGrad = Instance.new("UIGradient")
 GlowGrad.Color = ColorSequence.new({
@@ -212,15 +212,15 @@ GlowGrad.Rotation = 45
 GlowGrad.Parent = Glow
 
 local Panel = Instance.new("Frame")
-Panel.Size = UDim2.new(0, 540, 0, 240)
-Panel.Position = UDim2.new(0.5, -270, 0.5, -120)
+Panel.Size = UDim2.new(0, 500, 0, 200)
+Panel.Position = UDim2.new(0.5, -250, 0.5, -100)
 Panel.BackgroundColor3 = Color3.fromRGB(24, 24, 29)
 Panel.BackgroundTransparency = 0.05
 Panel.BorderSizePixel = 0
 Panel.ZIndex = 3
 Panel.Parent = LoadGui
 local PanelCorner = Instance.new("UICorner")
-PanelCorner.CornerRadius = UDim.new(0, 22)
+PanelCorner.CornerRadius = UDim.new(0, 18)
 PanelCorner.Parent = Panel
 local PanelStroke = Instance.new("UIStroke")
 PanelStroke.Color = Color3.fromRGB(212, 175, 55)
@@ -231,19 +231,19 @@ PanelStroke.Parent = Panel
 
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1, -40, 0, 34)
-Title.Position = UDim2.new(0, 26, 0, 24)
+Title.Position = UDim2.new(0, 20, 0, 18)
 Title.BackgroundTransparency = 1
 Title.Text = COMMUNITY_NAME
 Title.TextColor3 = Color3.fromRGB(212, 175, 55)
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 25
+Title.TextSize = 22
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.ZIndex = 4
 Title.Parent = Panel
 
 local SubTitle = Instance.new("TextLabel")
 SubTitle.Size = UDim2.new(1, -40, 0, 18)
-SubTitle.Position = UDim2.new(0, 26, 0, 60)
+SubTitle.Position = UDim2.new(0, 20, 0, 50)
 SubTitle.BackgroundTransparency = 1
 SubTitle.Text = "Đang khởi tạo..."
 SubTitle.TextColor3 = Color3.fromRGB(155, 155, 165)
@@ -255,7 +255,7 @@ SubTitle.Parent = Panel
 
 local FileLabel = Instance.new("TextLabel")
 FileLabel.Size = UDim2.new(1, -110, 0, 20)
-FileLabel.Position = UDim2.new(0, 26, 0, 108)
+FileLabel.Position = UDim2.new(0, 20, 0, 86)
 FileLabel.BackgroundTransparency = 1
 FileLabel.Text = "Đang tải: —"
 FileLabel.TextColor3 = Color3.fromRGB(245, 245, 248)
@@ -267,7 +267,7 @@ FileLabel.Parent = Panel
 
 local PercentLabel = Instance.new("TextLabel")
 PercentLabel.Size = UDim2.new(0, 80, 0, 20)
-PercentLabel.Position = UDim2.new(1, -106, 0, 108)
+PercentLabel.Position = UDim2.new(1, -100, 0, 86)
 PercentLabel.BackgroundTransparency = 1
 PercentLabel.Text = "0%"
 PercentLabel.TextColor3 = Color3.fromRGB(212, 175, 55)
@@ -278,14 +278,14 @@ PercentLabel.ZIndex = 4
 PercentLabel.Parent = Panel
 
 local BarBg = Instance.new("Frame")
-BarBg.Size = UDim2.new(1, -52, 0, 10)
-BarBg.Position = UDim2.new(0, 26, 0, 142)
+BarBg.Size = UDim2.new(1, -40, 0, 8)
+BarBg.Position = UDim2.new(0, 20, 0, 116)
 BarBg.BackgroundColor3 = Color3.fromRGB(55, 55, 63)
 BarBg.BorderSizePixel = 0
 BarBg.ZIndex = 4
 BarBg.Parent = Panel
 local BarBgCorner = Instance.new("UICorner")
-BarBgCorner.CornerRadius = UDim.new(0, 5)
+BarBgCorner.CornerRadius = UDim.new(0, 4)
 BarBgCorner.Parent = BarBg
 
 local BarFill = Instance.new("Frame")
@@ -295,7 +295,7 @@ BarFill.BorderSizePixel = 0
 BarFill.ZIndex = 5
 BarFill.Parent = BarBg
 local BarFillCorner = Instance.new("UICorner")
-BarFillCorner.CornerRadius = UDim.new(0, 5)
+BarFillCorner.CornerRadius = UDim.new(0, 4)
 BarFillCorner.Parent = BarFill
 local BarFillGrad = Instance.new("UIGradient")
 BarFillGrad.Color = ColorSequence.new({
@@ -306,7 +306,7 @@ BarFillGrad.Parent = BarFill
 
 local StatusLabel = Instance.new("TextLabel")
 StatusLabel.Size = UDim2.new(1, -40, 0, 18)
-StatusLabel.Position = UDim2.new(0, 26, 0, 174)
+StatusLabel.Position = UDim2.new(0, 20, 0, 140)
 StatusLabel.BackgroundTransparency = 1
 StatusLabel.Text = "Vui lòng chờ..."
 StatusLabel.TextColor3 = Color3.fromRGB(155, 155, 165)
@@ -318,7 +318,7 @@ StatusLabel.Parent = Panel
 
 local Spinner = Instance.new("Frame")
 Spinner.Size = UDim2.new(0, 10, 0, 10)
-Spinner.Position = UDim2.new(1, -38, 0, 178)
+Spinner.Position = UDim2.new(1, -30, 0, 144)
 Spinner.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
 Spinner.BorderSizePixel = 0
 Spinner.ZIndex = 4
@@ -388,7 +388,7 @@ function TH.Load.finish()
     TH.Load.setStatus("Hoàn tất!", Color3.fromRGB(120, 255, 140))
     task.wait(0.5)
     if not LoadGui.Parent then return end
-    TweenService:Create(Panel, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Position = UDim2.new(0.5, -270, 0.5, -160)}):Play()
+    TweenService:Create(Panel, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Position = UDim2.new(0.5, -250, 0.5, -140)}):Play()
     TweenService:Create(Glow, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
     for _, d in ipairs(Panel:GetDescendants()) do
         if d:IsA("TextLabel") then

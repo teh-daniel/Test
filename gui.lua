@@ -92,7 +92,7 @@ TH.addGradient = addGradient
 TH.seq = seq
 
 local Themes = {
-    Gold = { name = "Gold", background = Color3.fromRGB(10, 10, 12), backgroundGrad = Color3.fromRGB(22, 20, 26), topbar = Color3.fromRGB(16, 16, 20), topbarAccent = Color3.fromRGB(30, 26, 20), tabBackground = Color3.fromRGB(22, 22, 27), elementBackground = Color3.fromRGB(24, 24, 29), elementStroke = Color3.fromRGB(55, 55, 63), text = Color3.fromRGB(245, 245, 248), subText = Color3.fromRGB(155, 155, 165), accent = Color3.fromRGB(212, 175, 55), accentLight = Color3.fromRGB(255, 215, 120), tabSelectedText = Color3.fromRGB(12, 12, 14), glow = Color3.fromRGB(212, 175, 55), glowAlt = Color3.fromRGB(140, 90, 200), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.35, blur = false },
+    Gold = { name = "Midnight", background = Color3.fromRGB(13, 17, 27), backgroundGrad = Color3.fromRGB(24, 31, 48), topbar = Color3.fromRGB(17, 23, 36), topbarAccent = Color3.fromRGB(30, 40, 61), tabBackground = Color3.fromRGB(25, 33, 50), elementBackground = Color3.fromRGB(29, 38, 57), elementStroke = Color3.fromRGB(65, 80, 108), text = Color3.fromRGB(239, 244, 255), subText = Color3.fromRGB(151, 166, 190), accent = Color3.fromRGB(88, 166, 255), accentLight = Color3.fromRGB(160, 202, 255), tabSelectedText = Color3.fromRGB(10, 20, 34), glow = Color3.fromRGB(70, 130, 220), glowAlt = Color3.fromRGB(120, 95, 220), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.25, blur = false },
     Glass = { name = "Glass", background = Color3.fromRGB(60, 85, 130), backgroundGrad = Color3.fromRGB(40, 60, 100), topbar = Color3.fromRGB(45, 65, 105), topbarAccent = Color3.fromRGB(60, 90, 140), tabBackground = Color3.fromRGB(70, 100, 145), elementBackground = Color3.fromRGB(130, 165, 210), elementStroke = Color3.fromRGB(200, 225, 255), text = Color3.fromRGB(255, 255, 255), subText = Color3.fromRGB(215, 230, 245), accent = Color3.fromRGB(120, 220, 255), accentLight = Color3.fromRGB(200, 240, 255), tabSelectedText = Color3.fromRGB(20, 40, 70), glow = Color3.fromRGB(120, 220, 255), glowAlt = Color3.fromRGB(180, 150, 255), backgroundTransparency = 0.35, topbarTransparency = 0.3, elementTransparency = 0.55, blur = true },
     Christmas = { name = "Giáng sinh", background = Color3.fromRGB(15, 32, 22), backgroundGrad = Color3.fromRGB(25, 48, 32), topbar = Color3.fromRGB(10, 22, 15), topbarAccent = Color3.fromRGB(35, 60, 40), tabBackground = Color3.fromRGB(22, 42, 28), elementBackground = Color3.fromRGB(32, 55, 38), elementStroke = Color3.fromRGB(70, 100, 75), text = Color3.fromRGB(255, 245, 230), subText = Color3.fromRGB(190, 210, 180), accent = Color3.fromRGB(220, 45, 50), accentLight = Color3.fromRGB(255, 200, 80), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(220, 45, 50), glowAlt = Color3.fromRGB(60, 180, 90), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.3, blur = false },
     White = { name = "Trắng", background = Color3.fromRGB(248, 248, 252), backgroundGrad = Color3.fromRGB(235, 235, 242), topbar = Color3.fromRGB(225, 225, 232), topbarAccent = Color3.fromRGB(210, 210, 220), tabBackground = Color3.fromRGB(238, 238, 245), elementBackground = Color3.fromRGB(245, 245, 250), elementStroke = Color3.fromRGB(205, 205, 215), text = Color3.fromRGB(25, 25, 35), subText = Color3.fromRGB(110, 110, 125), accent = Color3.fromRGB(200, 160, 45), accentLight = Color3.fromRGB(230, 195, 75), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(200, 160, 45), glowAlt = Color3.fromRGB(230, 195, 75), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.15, blur = false },
@@ -137,8 +137,8 @@ CircleGui.Parent = PlayerGui
 TH.MainGui = MainGui
 TH.CircleGui = CircleGui
 
-local StartPos = UDim2.new(0.5, -360, 0.5, -225)
-local OpenSize = UDim2.new(0, 720, 0, 450)
+local StartPos = UDim2.new(0.5, -280, 0.5, -155)
+local OpenSize = UDim2.new(0, 560, 0, 310)
 TH.OpenSize = OpenSize
 
 local Glow = Instance.new("Frame")
@@ -171,7 +171,7 @@ MainFrame.ClipsDescendants = true
 MainFrame.Active = true
 MainFrame.ZIndex = 2
 MainFrame.Parent = MainGui
-addCorner(MainFrame, 20)
+addCorner(MainFrame, 14)
 local MainGrad = addGradient(MainFrame, seq({0, Color3.fromRGB(22, 20, 26)}, {0.5, Color3.fromRGB(10, 10, 12)}, {1, Color3.fromRGB(22, 20, 26)}), 135)
 local MainStroke = addStroke(MainFrame, Color3.fromRGB(212, 175, 55), 1.2, 0.4)
 local mainScale = Instance.new("UIScale"); mainScale.Parent = MainFrame
@@ -184,13 +184,13 @@ TH.Glow = Glow
 
 local TitleBar = Instance.new("Frame")
 TitleBar.Name = "TitleBar"
-TitleBar.Size = UDim2.new(1, 0, 0, 52)
+TitleBar.Size = UDim2.new(1, 0, 0, 40)
 TitleBar.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
 TitleBar.BorderSizePixel = 0
 TitleBar.Active = true
 TitleBar.ZIndex = 3
 TitleBar.Parent = MainFrame
-addCorner(TitleBar, 20)
+addCorner(TitleBar, 14)
 local TitleGrad = addGradient(TitleBar, seq({0, Color3.fromRGB(16, 16, 20)}, {0.5, Color3.fromRGB(30, 26, 20)}, {1, Color3.fromRGB(16, 16, 20)}), 90)
 local TitleCover = Instance.new("Frame")
 TitleCover.Size = UDim2.new(1, 0, 0, 12)
@@ -208,12 +208,12 @@ TitleAccent.Parent = TitleBar
 local TitleAccentGrad = addGradient(TitleAccent, seq({0, Color3.fromRGB(10, 10, 12)}, {0.3, Color3.fromRGB(212, 175, 55)}, {0.5, Color3.fromRGB(255, 215, 120)}, {0.7, Color3.fromRGB(212, 175, 55)}, {1, Color3.fromRGB(10, 10, 12)}))
 local TitleText = Instance.new("TextLabel")
 TitleText.Size = UDim2.new(1, -110, 1, 0)
-TitleText.Position = UDim2.new(0, 24, 0, 0)
+TitleText.Position = UDim2.new(0, 18, 0, 0)
 TitleText.BackgroundTransparency = 1
 TitleText.Text = "Teh Community | " .. Version
 TitleText.TextColor3 = Color3.fromRGB(212, 175, 55)
 TitleText.Font = Enum.Font.GothamBold
-TitleText.TextSize = 15
+TitleText.TextSize = 13
 TitleText.TextXAlignment = Enum.TextXAlignment.Left
 TitleText.ZIndex = 4
 TitleText.Parent = TitleBar
@@ -224,7 +224,7 @@ TH.TitleBar = TitleBar
 local function CreateCircleButton(parent, name, pos, hoverColor, symbol)
     local btn = Instance.new("TextButton")
     btn.Name = name
-    btn.Size = UDim2.new(0, 24, 0, 24)
+    btn.Size = UDim2.new(0, 20, 0, 20)
     btn.Position = pos
     btn.BackgroundColor3 = Color3.fromRGB(16, 16, 20)
     btn.Text = symbol or ""
@@ -249,35 +249,38 @@ local function CreateCircleButton(parent, name, pos, hoverColor, symbol)
     end)
     return btn
 end
-local MinimizeBtn = CreateCircleButton(TitleBar, "MinimizeBtn", UDim2.new(1, -72, 0.5, -12), Color3.fromRGB(240, 190, 60), "–")
-local CloseBtn = CreateCircleButton(TitleBar, "CloseBtn", UDim2.new(1, -40, 0.5, -12), Color3.fromRGB(220, 70, 70), "X")
+local MinimizeBtn = CreateCircleButton(TitleBar, "MinimizeBtn", UDim2.new(1, -64, 0.5, -10), Color3.fromRGB(240, 190, 60), "–")
+local CloseBtn = CreateCircleButton(TitleBar, "CloseBtn", UDim2.new(1, -38, 0.5, -10), Color3.fromRGB(220, 70, 70), "X")
 
 local Sidebar = Instance.new("ScrollingFrame")
 Sidebar.Name = "Sidebar"
-Sidebar.Size = UDim2.new(0, 158, 1, -68)
-Sidebar.Position = UDim2.new(0, 12, 0, 58)
+Sidebar.Size = UDim2.new(0, 130, 1, -50)
+Sidebar.Position = UDim2.new(0, 8, 0, 44)
 Sidebar.BackgroundColor3 = Color3.fromRGB(22, 22, 27)
 Sidebar.BackgroundTransparency = 0.35
 Sidebar.BorderSizePixel = 0
 Sidebar.CanvasSize = UDim2.new(0, 0, 0, 0)
-Sidebar.ScrollBarThickness = 2
+Sidebar.ScrollBarThickness = 0
 Sidebar.ScrollBarImageColor3 = Color3.fromRGB(212, 175, 55)
 Sidebar.ScrollBarImageTransparency = 0.2
 Sidebar.ZIndex = 3
 Sidebar.Parent = MainFrame
-addCorner(Sidebar, 14)
+addCorner(Sidebar, 10)
 local SidebarStroke = addStroke(Sidebar, Color3.fromRGB(55, 55, 63), 1, 0.55)
 local SidebarLayout = Instance.new("UIListLayout")
-SidebarLayout.Padding = UDim.new(0, 7)
+SidebarLayout.FillDirection = Enum.FillDirection.Horizontal
+SidebarLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+SidebarLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+SidebarLayout.Padding = UDim.new(0, 5)
 SidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
 SidebarLayout.Parent = Sidebar
 local SidebarPad = Instance.new("UIPadding")
-SidebarPad.PaddingTop = UDim.new(0, 8)
-SidebarPad.PaddingLeft = UDim.new(0, 6)
-SidebarPad.PaddingRight = UDim.new(0, 6)
-SidebarPad.PaddingBottom = UDim.new(0, 8)
+SidebarPad.PaddingTop = UDim.new(0, 3)
+SidebarPad.PaddingLeft = UDim.new(0, 5)
+SidebarPad.PaddingRight = UDim.new(0, 5)
+SidebarPad.PaddingBottom = UDim.new(0, 3)
 SidebarPad.Parent = Sidebar
-SidebarLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() Sidebar.CanvasSize = UDim2.new(0, 0, 0, SidebarLayout.AbsoluteContentSize.Y + 16) end)
+SidebarLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() Sidebar.CanvasSize = UDim2.new(0, SidebarLayout.AbsoluteContentSize.X + 12, 0, 0) end)
 
 TH.Sidebar = Sidebar
 TH.SidebarStroke = SidebarStroke
@@ -306,20 +309,20 @@ TH.SetActivePage = SetActivePage
 
 local function CreateMenuButton(text, pageKey)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 36)
+    btn.Size = UDim2.new(0, 60, 0, 25)
     btn.BackgroundColor3 = Themes[TH.currentTheme].tabBackground
     btn.Text = text
     btn.TextColor3 = Themes[TH.currentTheme].text
     btn.Font = Enum.Font.GothamMedium
-    btn.TextSize = 12
-    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.TextSize = 11
+    btn.TextXAlignment = Enum.TextXAlignment.Center
     btn.BorderSizePixel = 0
     btn.AutoButtonColor = false
     btn.ZIndex = 4
     btn.Parent = Sidebar
-    addCorner(btn, 10)
+    addCorner(btn, 7)
     local stroke = addStroke(btn, Themes[TH.currentTheme].elementStroke, 1, 0.55)
-    local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 16); pad.Parent = btn
+    local pad = Instance.new("UIPadding"); pad.PaddingLeft = UDim.new(0, 2); pad.PaddingRight = UDim.new(0, 2); pad.Parent = btn
     local indicator = Instance.new("Frame")
     indicator.Size = UDim2.new(0, 2, 0, 0)
     indicator.Position = UDim2.new(0, 0, 0.5, 0)
@@ -338,15 +341,15 @@ end
 TH.CreateMenuButton = CreateMenuButton
 
 local ContentArea = Instance.new("Frame")
-ContentArea.Size = UDim2.new(1, -186, 1, -68)
-ContentArea.Position = UDim2.new(0, 174, 0, 58)
+ContentArea.Size = UDim2.new(1, -16, 1, -90)
+ContentArea.Position = UDim2.new(0, 8, 0, 82)
 ContentArea.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
 ContentArea.BackgroundTransparency = 0.2
 ContentArea.BorderSizePixel = 0
 ContentArea.ClipsDescendants = true
 ContentArea.ZIndex = 3
 ContentArea.Parent = MainFrame
-addCorner(ContentArea, 14)
+addCorner(ContentArea, 10)
 local ContentStroke = addStroke(ContentArea, Color3.fromRGB(55, 55, 63), 1, 0.5)
 local PageContainer = Instance.new("Frame")
 PageContainer.Size = UDim2.new(1, 0, 1, 0)
@@ -371,14 +374,14 @@ local function CreatePage(key)
     page.ZIndex = 4
     page.Parent = PageContainer
     local list = Instance.new("UIListLayout")
-    list.Padding = UDim.new(0, 9)
+    list.Padding = UDim.new(0, 8)
     list.SortOrder = Enum.SortOrder.LayoutOrder
     list.Parent = page
     local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0, 14)
-    pad.PaddingBottom = UDim.new(0, 14)
-    pad.PaddingLeft = UDim.new(0, 16)
-    pad.PaddingRight = UDim.new(0, 16)
+    pad.PaddingTop = UDim.new(0, 10)
+    pad.PaddingBottom = UDim.new(0, 10)
+    pad.PaddingLeft = UDim.new(0, 10)
+    pad.PaddingRight = UDim.new(0, 10)
     pad.Parent = page
     list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() page.CanvasSize = UDim2.new(0, 0, 0, list.AbsoluteContentSize.Y + 20) end)
     Pages[key] = page
@@ -386,7 +389,190 @@ local function CreatePage(key)
 end
 TH.CreatePage = CreatePage
 
+-- Dedicated settings page: one place for autosave and the legacy combo deck.
+local SettingsPage = CreatePage("Settings")
+TH.SettingsPage = SettingsPage
+local function settingsCard(title, detail, order)
+    local card = Instance.new("Frame")
+    card.Name = "SettingCard_" .. tostring(order)
+    card.Size = UDim2.new(1, 0, 0, 48)
+    card.BackgroundColor3 = Themes[TH.currentTheme].elementBackground
+    card.BackgroundTransparency = 0.18
+    card.BorderSizePixel = 0
+    card.LayoutOrder = order
+    card.ZIndex = 5
+    card.Parent = SettingsPage
+    addCorner(card, 8)
+    addStroke(card, Themes[TH.currentTheme].elementStroke, 1, 0.45)
+    local name = Instance.new("TextLabel")
+    name.BackgroundTransparency = 1
+    name.Position = UDim2.new(0, 10, 0, 6)
+    name.Size = UDim2.new(1, -100, 0, 17)
+    name.Font = Enum.Font.GothamBold
+    name.TextSize = 10
+    name.TextXAlignment = Enum.TextXAlignment.Left
+    name.TextColor3 = Themes[TH.currentTheme].text
+    name.Text = title
+    name.ZIndex = 6
+    name.Parent = card
+    local desc = Instance.new("TextLabel")
+    desc.BackgroundTransparency = 1
+    desc.Position = UDim2.new(0, 10, 0, 24)
+    desc.Size = UDim2.new(1, -20, 0, 14)
+    desc.Font = Enum.Font.Gotham
+    desc.TextSize = 8
+    desc.TextXAlignment = Enum.TextXAlignment.Left
+    desc.TextColor3 = Themes[TH.currentTheme].subText
+    desc.Text = detail
+    desc.ZIndex = 6
+    desc.Parent = card
+    return card, name, desc
+end
+local autoCard = settingsCard("Auto Save Setting", "Tự lưu khi thay đổi cấu hình", 1)
+local autoSwitch = Instance.new("TextButton")
+autoSwitch.Size = UDim2.new(0, 42, 0, 22)
+autoSwitch.Position = UDim2.new(1, -54, 0.5, -11)
+autoSwitch.BorderSizePixel = 0
+autoSwitch.Font = Enum.Font.GothamBold
+autoSwitch.TextSize = 8
+autoSwitch.ZIndex = 7
+autoSwitch.Parent = autoCard
+addCorner(autoSwitch, 11)
+local function refreshAutoSwitch()
+    local on = TH.GetAutoSave()
+    autoSwitch.Text = on and "ON" or "OFF"
+    autoSwitch.BackgroundColor3 = on and Themes[TH.currentTheme].accent or Themes[TH.currentTheme].elementStroke
+    autoSwitch.TextColor3 = on and Themes[TH.currentTheme].tabSelectedText or Themes[TH.currentTheme].text
+end
+refreshAutoSwitch()
+autoSwitch.MouseButton1Click:Connect(function() TH.SetAutoSave(not TH.GetAutoSave()); refreshAutoSwitch() end)
+local saveCard = settingsCard("Save Setting", "Lưu toggle, slider, theme và vị trí GUI", 2)
+local saveNow = Instance.new("TextButton")
+saveNow.Size = UDim2.new(0, 76, 0, 25)
+saveNow.Position = UDim2.new(1, -88, 0.5, -12)
+saveNow.BackgroundColor3 = Themes[TH.currentTheme].accent
+saveNow.TextColor3 = Themes[TH.currentTheme].tabSelectedText
+saveNow.Text = "SAVE NOW"
+saveNow.Font = Enum.Font.GothamBold
+saveNow.TextSize = 8
+saveNow.BorderSizePixel = 0
+saveNow.ZIndex = 7
+saveNow.Parent = saveCard
+addCorner(saveNow, 6)
+saveNow.MouseButton1Click:Connect(function()
+    local ok = TH.SaveSettings()
+    saveNow.Text = ok and "SAVED ✓" or "NO FILE API"
+    task.delay(1.5, function() if saveNow.Parent then saveNow.Text = "SAVE NOW" end end)
+end)
+local loadCard = settingsCard("Load Setting", "Khôi phục cấu hình đã lưu gần nhất", 3)
+local loadNow = Instance.new("TextButton")
+loadNow.Size = UDim2.new(0, 76, 0, 25)
+loadNow.Position = UDim2.new(1, -88, 0.5, -12)
+loadNow.BackgroundColor3 = Themes[TH.currentTheme].tabBackground
+loadNow.TextColor3 = Themes[TH.currentTheme].text
+loadNow.Text = "LOAD"
+loadNow.Font = Enum.Font.GothamBold
+loadNow.TextSize = 8
+loadNow.BorderSizePixel = 0
+loadNow.ZIndex = 7
+loadNow.Parent = loadCard
+addCorner(loadNow, 6)
+loadNow.MouseButton1Click:Connect(function() TH.LoadSettings(); loadNow.Text = "LOADED ✓"; task.delay(1.5, function() if loadNow.Parent then loadNow.Text = "LOAD" end end) end)
+local resetCard = settingsCard("Reset Setting", "Xóa cấu hình đã lưu và dùng mặc định", 4)
+local resetNow = Instance.new("TextButton")
+resetNow.Size = UDim2.new(0, 76, 0, 25)
+resetNow.Position = UDim2.new(1, -88, 0.5, -12)
+resetNow.BackgroundColor3 = Themes[TH.currentTheme].tabBackground
+resetNow.TextColor3 = Themes[TH.currentTheme].text
+resetNow.Text = "RESET"
+resetNow.Font = Enum.Font.GothamBold
+resetNow.TextSize = 8
+resetNow.BorderSizePixel = 0
+resetNow.ZIndex = 7
+resetNow.Parent = resetCard
+addCorner(resetNow, 6)
+resetNow.MouseButton1Click:Connect(function() TH.ResetSettings(); resetNow.Text = "RESET ✓"; task.delay(1.5, function() if resetNow.Parent then resetNow.Text = "RESET" end end) end)
+local comboCard, _, comboDesc = settingsCard("Combo Deck", "Combo slots được lưu chung trong Save Setting", 5)
+comboDesc.Text = "Combo 1 / 2 • danh sách slot, trạng thái và vị trí GUI"
+
 local SliderList = TH.SliderList
+
+-- Unified persistent settings (executor file APIs are optional).
+local HttpService = game:GetService("HttpService")
+local SETTINGS_FILE = "TH_Settings_v3.json"
+local SettingsData = {autoSave = true, values = {}, ui = {}, combo = {}}
+local SettingBindings = {}
+local settingBusy = false
+local function canPersist()
+    return type(readfile) == "function" and type(writefile) == "function"
+end
+local function loadSettings()
+    if not canPersist() then return end
+    local ok, raw = pcall(function()
+        if type(isfile) == "function" and not isfile(SETTINGS_FILE) then return nil end
+        return readfile(SETTINGS_FILE)
+    end)
+    if not ok or type(raw) ~= "string" then return end
+    local decodedOk, data = pcall(function() return HttpService:JSONDecode(raw) end)
+    if decodedOk and type(data) == "table" then
+        SettingsData = data
+        SettingsData.values = type(data.values) == "table" and data.values or {}
+        SettingsData.ui = type(data.ui) == "table" and data.ui or {}
+        SettingsData.combo = type(data.combo) == "table" and data.combo or {}
+        if type(data.autoSave) ~= "boolean" then SettingsData.autoSave = true end
+    end
+end
+local function saveSettings()
+    if not canPersist() then return false end
+    local ok = pcall(function() writefile(SETTINGS_FILE, HttpService:JSONEncode(SettingsData)) end)
+    return ok
+end
+loadSettings()
+function TH.SaveSettings()
+    for key, binding in pairs(SettingBindings) do
+        local ok, value = pcall(binding.get)
+        if ok then SettingsData.values[key] = value end
+    end
+    if TH._capturePersistentUi then pcall(TH._capturePersistentUi) end
+    if TH._captureComboSettings then pcall(TH._captureComboSettings) end
+    return saveSettings()
+end
+function TH.RegisterSetting(key, getter, setter)
+    if type(key) ~= "string" or type(getter) ~= "function" then return end
+    SettingBindings[key] = {get = getter, set = setter}
+end
+function TH.GetSavedSetting(key, fallback)
+    local value = SettingsData.values[key]
+    if value == nil then return fallback end
+    return value
+end
+function TH.SetAutoSave(value)
+    SettingsData.autoSave = value == true
+    if SettingsData.autoSave then TH.SaveSettings() end
+end
+function TH.GetAutoSave() return SettingsData.autoSave end
+function TH.GetSettingsData() return SettingsData end
+function TH.LoadSettings()
+    loadSettings()
+    settingBusy = true
+    for key, binding in pairs(SettingBindings) do
+        local value = SettingsData.values[key]
+        if value ~= nil and type(binding.set) == "function" then pcall(binding.set, value) end
+    end
+    if TH._restorePersistentUi then pcall(TH._restorePersistentUi) end
+    if TH._restoreComboSettings then pcall(TH._restoreComboSettings) end
+    settingBusy = false
+    return true
+end
+function TH.ResetSettings()
+    SettingsData = {autoSave = true, values = {}, ui = {}, combo = {}}
+    saveSettings()
+end
+local function settingChanged()
+    if settingBusy or not SettingsData.autoSave then return end
+    task.delay(0.35, function() if not settingBusy and SettingsData.autoSave then TH.SaveSettings() end end)
+end
+TH._settingChanged = settingChanged
 
 local HumanoidDefaults = {}
 local function captureHumanoidDefaults()
@@ -412,7 +598,7 @@ local function CreateSlider(config)
     local warnThreshold = config.warnThreshold
     local hasToggle = config.hasToggle or false
     local toggleDefault = config.toggleDefault or false
-    local containerHeight = hasToggle and 58 or 54
+    local containerHeight = hasToggle and 46 or 42
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, 0, 0, containerHeight)
     container.BackgroundColor3 = Themes[TH.currentTheme].elementBackground
@@ -420,7 +606,7 @@ local function CreateSlider(config)
     container.BorderSizePixel = 0
     container.ZIndex = 5
     container.Parent = parent
-    addCorner(container, 11)
+    addCorner(container, 6)
     local containerStroke = addStroke(container, Themes[TH.currentTheme].elementStroke, 1, 0.55)
     local labelRow = Instance.new("Frame")
     labelRow.Size = UDim2.new(1, -20, 0, 16)
@@ -544,6 +730,7 @@ local function CreateSlider(config)
         end
         callback(v)
         applyValue()
+        settingChanged()
     end
     local dragging = false
     local dragTouchId = nil
@@ -603,9 +790,35 @@ local function CreateSlider(config)
             end
         end
         refreshToggle()
-        toggleBtn.MouseButton1Click:Connect(function() enabled = not enabled refreshToggle() applyValue() end)
+        toggleBtn.MouseButton1Click:Connect(function() enabled = not enabled refreshToggle() applyValue() settingChanged() end)
     end
-    local sliderObj = {frame = container, stroke = containerStroke, label = nameLbl, valueLabel = valLbl, track = track, fill = fill, handle = handle, handleStroke = handleStroke, setValue = setValue, getValue = function() return value end, reapply = applyValue, warnThreshold = warnThreshold, getEnabled = function() return enabled end, hasToggle = hasToggle}
+    local sliderKey = tostring(parent and parent.Name or "Page") .. "." .. tostring(nameText)
+    local function setEnabled(state)
+        enabled = state == true
+        if hasToggle and toggleBg and toggleKnob then
+            if enabled then
+                tween(toggleBg, 0.15, {BackgroundColor3 = Themes[TH.currentTheme].accent})
+                tween(toggleKnob, 0.15, {Position = UDim2.new(1, -17, 0.5, -7), BackgroundColor3 = Themes[TH.currentTheme].tabSelectedText})
+            else
+                tween(toggleBg, 0.15, {BackgroundColor3 = Themes[TH.currentTheme].elementStroke})
+                tween(toggleKnob, 0.15, {Position = UDim2.new(0, 3, 0.5, -7), BackgroundColor3 = Themes[TH.currentTheme].subText})
+            end
+        end
+        applyValue()
+    end
+    local sliderObj = {frame = container, stroke = containerStroke, label = nameLbl, valueLabel = valLbl, track = track, fill = fill, handle = handle, handleStroke = handleStroke, setValue = setValue, getValue = function() return value end, reapply = applyValue, warnThreshold = warnThreshold, getEnabled = function() return enabled end, setEnabled = setEnabled, hasToggle = hasToggle, key = sliderKey}
+    TH.RegisterSetting("slider:" .. sliderKey, function() return {value = value, enabled = enabled} end, function(saved)
+        if type(saved) == "number" then setValue(saved) elseif type(saved) == "table" then
+            if type(saved.value) == "number" then setValue(saved.value) end
+            if hasToggle and type(saved.enabled) == "boolean" then setEnabled(saved.enabled) end
+        end
+    end)
+    local savedSlider = TH.GetSavedSetting("slider:" .. sliderKey)
+    if type(savedSlider) == "number" then setValue(savedSlider) elseif type(savedSlider) == "table" then
+        if type(savedSlider.value) == "number" then setValue(savedSlider.value) end
+        if hasToggle and type(savedSlider.enabled) == "boolean" then setEnabled(savedSlider.enabled) end
+    end
+    table.insert(SliderList, sliderObj)
     table.insert(SliderList, sliderObj)
     return sliderObj
 end
@@ -686,7 +899,7 @@ TH.CircleBtn = CircleBtn
 TH.CircleStroke = CircleStroke
 TH.CircleBtnGrad = CircleBtnGrad
 
-local savedMainPos = StartPos
+local savedMainPos = (SettingsData.ui and SettingsData.ui.mainPosition and UDim2.new(SettingsData.ui.mainPosition[1] or 0.5, SettingsData.ui.mainPosition[2] or -280, SettingsData.ui.mainPosition[3] or 0.5, SettingsData.ui.mainPosition[4] or -155)) or StartPos
 local savedShadowPos = StartPos + UDim2.new(0, 4, 0, 6)
 local savedGlowPos = StartPos - UDim2.new(0, 6, 0, 6)
 local mainOpen = true
@@ -918,6 +1131,20 @@ local function makeDraggable(handle, frame, shadows, onMoved)
         end
     end)
 end
+TH._capturePersistentUi = function()
+    local p = MainFrame.Position
+    SettingsData.ui.mainPosition = {p.X.Scale, p.X.Offset, p.Y.Scale, p.Y.Offset}
+    SettingsData.values.theme = TH.currentTheme
+    for key, item in pairs(MenuButtons) do if item.active then SettingsData.ui.activePage = key break end end
+end
+TH._restorePersistentUi = function()
+    local p = SettingsData.ui and SettingsData.ui.mainPosition
+    if type(p) == "table" then MainFrame.Position = UDim2.new(p[1] or 0.5, p[2] or -280, p[3] or 0.5, p[4] or -155); savedMainPos = MainFrame.Position end
+    local theme = SettingsData.values and SettingsData.values.theme
+    if type(theme) == "string" and Themes[theme] and TH.ApplyTheme then TH.ApplyTheme(theme) end
+    local page = SettingsData.ui and SettingsData.ui.activePage
+    if type(page) == "string" and Pages[page] then SetActivePage(page) end
+end
 makeDraggable(TitleBar, MainFrame, {{obj = Shadow, offset = UDim2.new(0, 4, 0, 6)}, {obj = Glow, offset = UDim2.new(0, -6, 0, -6)}}, function(newPos)
     savedMainPos = newPos
     savedShadowPos = newPos + UDim2.new(0, 4, 0, 6)
@@ -1058,6 +1285,7 @@ end)
 
 local function ApplyTheme(themeKey)
     if not Themes[themeKey] then return end
+    if not settingBusy then SettingsData.values.theme = themeKey; settingChanged() end
     TH.currentTheme = themeKey
     TH._theme = themeKey
     _G.TeungHeuiTheme = themeKey
@@ -1153,3 +1381,5 @@ CreateMenuButton("ESP", "Esp")
 CreateMenuButton("Farm", "Farm")
 CreateMenuButton("OP", "Op")
 CreateMenuButton("Tùy chỉnh", "Customize")
+CreateMenuButton("⚙ Settings", "Settings")
+if TH._restorePersistentUi then pcall(TH._restorePersistentUi) end
