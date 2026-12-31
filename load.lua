@@ -1,0 +1,426 @@
+local genv = (typeof(getgenv) == "function" and getgenv()) or _G
+if not genv.TeungHeui then genv.TeungHeui = {} end
+local TH = genv.TeungHeui
+
+local MAINTENANCE = false
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local DISCORD_LINK = "https://discord.gg/42Vwkfbndc"
+local COMMUNITY_NAME = "Teh Community"
+
+for _, g in ipairs(PlayerGui:GetChildren()) do
+    if g.Name == "TeungHeuiLoadOverlay" or g.Name == "TeungHeuiMaintenance" or g.Name == "TeungHeuiWrongGame" then
+        g:Destroy()
+    end
+end
+
+local function buildPopup(guiName, titleText, linkText, enText, viText, btnText)
+    local gui = Instance.new("ScreenGui")
+    gui.Name = guiName
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = true
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    gui.DisplayOrder = 999999
+    gui.Parent = PlayerGui
+
+    local glow = Instance.new("Frame")
+    glow.Size = UDim2.new(0, 420, 0, 210)
+    glow.Position = UDim2.new(0.5, -210, 0.5, -105)
+    glow.BackgroundColor3 = Color3.fromRGB(220, 30, 30)
+    glow.BackgroundTransparency = 0.92
+    glow.BorderSizePixel = 0
+    glow.ZIndex = 2
+    glow.Parent = gui
+    local glowCorner = Instance.new("UICorner")
+    glowCorner.CornerRadius = UDim.new(0, 22)
+    glowCorner.Parent = glow
+    local glowGrad = Instance.new("UIGradient")
+    glowGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 30, 30)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 90, 90)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 30, 30)),
+    })
+    glowGrad.Rotation = 45
+    glowGrad.Parent = glow
+
+    local panel = Instance.new("Frame")
+    panel.Size = UDim2.new(0, 400, 0, 190)
+    panel.Position = UDim2.new(0.5, -200, 0.5, -95)
+    panel.BackgroundColor3 = Color3.fromRGB(29, 24, 24)
+    panel.BackgroundTransparency = 0.05
+    panel.BorderSizePixel = 0
+    panel.ZIndex = 3
+    panel.Parent = gui
+    local panelCorner = Instance.new("UICorner")
+    panelCorner.CornerRadius = UDim.new(0, 16)
+    panelCorner.Parent = panel
+    local panelStroke = Instance.new("UIStroke")
+    panelStroke.Color = Color3.fromRGB(220, 30, 30)
+    panelStroke.Thickness = 1.5
+    panelStroke.Transparency = 0.3
+    panelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    panelStroke.Parent = panel
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -30, 0, 28)
+    title.Position = UDim2.new(0, 15, 0, 14)
+    title.BackgroundTransparency = 1
+    title.Text = titleText
+    title.TextColor3 = Color3.fromRGB(255, 70, 70)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 18
+    title.TextXAlignment = Enum.TextXAlignment.Center
+    title.ZIndex = 4
+    title.Parent = panel
+
+    local subtitle = Instance.new("TextLabel")
+    subtitle.Size = UDim2.new(1, -30, 0, 16)
+    subtitle.Position = UDim2.new(0, 15, 0, 42)
+    subtitle.BackgroundTransparency = 1
+    subtitle.Text = linkText
+    subtitle.TextColor3 = Color3.fromRGB(170, 150, 150)
+    subtitle.Font = Enum.Font.Gotham
+    subtitle.TextSize = 10
+    subtitle.TextXAlignment = Enum.TextXAlignment.Center
+    subtitle.ZIndex = 4
+    subtitle.Parent = panel
+
+    local msgen = Instance.new("TextLabel")
+    msgen.Size = UDim2.new(1, -30, 0, 44)
+    msgen.Position = UDim2.new(0, 15, 0, 62)
+    msgen.BackgroundTransparency = 1
+    msgen.Text = enText
+    msgen.TextColor3 = Color3.fromRGB(245, 245, 248)
+    msgen.Font = Enum.Font.Gotham
+    msgen.TextSize = 11
+    msgen.TextWrapped = true
+    msgen.TextXAlignment = Enum.TextXAlignment.Center
+    msgen.TextYAlignment = Enum.TextYAlignment.Center
+    msgen.ZIndex = 4
+    msgen.Parent = panel
+
+    local msgvi = Instance.new("TextLabel")
+    msgvi.Size = UDim2.new(1, -30, 0, 44)
+    msgvi.Position = UDim2.new(0, 15, 0, 108)
+    msgvi.BackgroundTransparency = 1
+    msgvi.Text = viText
+    msgvi.TextColor3 = Color3.fromRGB(245, 245, 248)
+    msgvi.Font = Enum.Font.Gotham
+    msgvi.TextSize = 11
+    msgvi.TextWrapped = true
+    msgvi.TextXAlignment = Enum.TextXAlignment.Center
+    msgvi.TextYAlignment = Enum.TextYAlignment.Center
+    msgvi.ZIndex = 4
+    msgvi.Parent = panel
+
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 100, 0, 30)
+    closeBtn.Position = UDim2.new(0.5, -50, 1, -42)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(220, 30, 30)
+    closeBtn.BorderSizePixel = 0
+    closeBtn.Text = btnText
+    closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.TextSize = 12
+    closeBtn.ZIndex = 4
+    closeBtn.Parent = panel
+    local closeCorner = Instance.new("UICorner")
+    closeCorner.CornerRadius = UDim.new(0, 8)
+    closeCorner.Parent = closeBtn
+
+    closeBtn.MouseEnter:Connect(function()
+        TweenService:Create(closeBtn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(255, 80, 80)}):Play()
+    end)
+    closeBtn.MouseLeave:Connect(function()
+        TweenService:Create(closeBtn, TweenInfo.new(0.15), {BackgroundColor3 = Color3.fromRGB(220, 30, 30)}):Play()
+    end)
+    closeBtn.MouseButton1Click:Connect(function()
+        local t = TweenService:Create(panel, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0.5, -200, 0.5, -115),
+        })
+        local t2 = TweenService:Create(glow, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+            BackgroundTransparency = 1,
+        })
+        t:Play()
+        t2:Play()
+        for _, d in ipairs(panel:GetDescendants()) do
+            if d:IsA("TextLabel") or d:IsA("TextButton") then
+                TweenService:Create(d, TweenInfo.new(0.2), {TextTransparency = 1}):Play()
+            end
+        end
+        TweenService:Create(panelStroke, TweenInfo.new(0.25), {Transparency = 1}):Play()
+        task.wait(0.3)
+        gui:Destroy()
+    end)
+end
+
+if MAINTENANCE then
+    buildPopup(
+        "TeungHeuiMaintenance",
+        "Script Under Maintenance",
+        DISCORD_LINK,
+        "This script is currently under maintenance. Please wait and rejoin later.",
+        "Script này hiện đang bảo trì. Vui lòng chờ và tham gia lại sau.",
+        "Close"
+    )
+    return
+end
+
+if game.PlaceId ~= 11158043705 then
+    buildPopup(
+        "TeungHeuiWrongGame",
+        "Script Removed",
+        DISCORD_LINK,
+        "This script only supports the official version Baddies 💅🏻, does not support counterfeit versions.",
+        "Tập lệnh này chỉ hỗ trợ phiên bản chính thức của Baddies 💅🏻, không hỗ trợ các phiên bản giả mạo.",
+        "Close"
+    )
+    return
+end
+
+local LoadGui = Instance.new("ScreenGui")
+LoadGui.Name = "TeungHeuiLoadOverlay"
+LoadGui.ResetOnSpawn = false
+LoadGui.IgnoreGuiInset = true
+LoadGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+LoadGui.DisplayOrder = 999999
+LoadGui.Parent = PlayerGui
+
+local Glow = Instance.new("Frame")
+Glow.Size = UDim2.new(0, 580, 0, 260)
+Glow.Position = UDim2.new(0.5, -290, 0.5, -130)
+Glow.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+Glow.BackgroundTransparency = 0.92
+Glow.BorderSizePixel = 0
+Glow.ZIndex = 2
+Glow.Parent = LoadGui
+local GlowCorner = Instance.new("UICorner")
+GlowCorner.CornerRadius = UDim.new(0, 28)
+GlowCorner.Parent = Glow
+local GlowGrad = Instance.new("UIGradient")
+GlowGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(212, 175, 55)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(140, 90, 200)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 175, 55)),
+})
+GlowGrad.Rotation = 45
+GlowGrad.Parent = Glow
+
+local Panel = Instance.new("Frame")
+Panel.Size = UDim2.new(0, 540, 0, 240)
+Panel.Position = UDim2.new(0.5, -270, 0.5, -120)
+Panel.BackgroundColor3 = Color3.fromRGB(24, 24, 29)
+Panel.BackgroundTransparency = 0.05
+Panel.BorderSizePixel = 0
+Panel.ZIndex = 3
+Panel.Parent = LoadGui
+local PanelCorner = Instance.new("UICorner")
+PanelCorner.CornerRadius = UDim.new(0, 22)
+PanelCorner.Parent = Panel
+local PanelStroke = Instance.new("UIStroke")
+PanelStroke.Color = Color3.fromRGB(212, 175, 55)
+PanelStroke.Thickness = 1.5
+PanelStroke.Transparency = 0.3
+PanelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+PanelStroke.Parent = Panel
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -40, 0, 34)
+Title.Position = UDim2.new(0, 26, 0, 24)
+Title.BackgroundTransparency = 1
+Title.Text = COMMUNITY_NAME
+Title.TextColor3 = Color3.fromRGB(212, 175, 55)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 25
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.ZIndex = 4
+Title.Parent = Panel
+
+local SubTitle = Instance.new("TextLabel")
+SubTitle.Size = UDim2.new(1, -40, 0, 18)
+SubTitle.Position = UDim2.new(0, 26, 0, 60)
+SubTitle.BackgroundTransparency = 1
+SubTitle.Text = "Đang khởi tạo..."
+SubTitle.TextColor3 = Color3.fromRGB(155, 155, 165)
+SubTitle.Font = Enum.Font.Gotham
+SubTitle.TextSize = 11
+SubTitle.TextXAlignment = Enum.TextXAlignment.Left
+SubTitle.ZIndex = 4
+SubTitle.Parent = Panel
+
+local FileLabel = Instance.new("TextLabel")
+FileLabel.Size = UDim2.new(1, -110, 0, 20)
+FileLabel.Position = UDim2.new(0, 26, 0, 108)
+FileLabel.BackgroundTransparency = 1
+FileLabel.Text = "Đang tải: —"
+FileLabel.TextColor3 = Color3.fromRGB(245, 245, 248)
+FileLabel.Font = Enum.Font.GothamBold
+FileLabel.TextSize = 12
+FileLabel.TextXAlignment = Enum.TextXAlignment.Left
+FileLabel.ZIndex = 4
+FileLabel.Parent = Panel
+
+local PercentLabel = Instance.new("TextLabel")
+PercentLabel.Size = UDim2.new(0, 80, 0, 20)
+PercentLabel.Position = UDim2.new(1, -106, 0, 108)
+PercentLabel.BackgroundTransparency = 1
+PercentLabel.Text = "0%"
+PercentLabel.TextColor3 = Color3.fromRGB(212, 175, 55)
+PercentLabel.Font = Enum.Font.GothamBold
+PercentLabel.TextSize = 12
+PercentLabel.TextXAlignment = Enum.TextXAlignment.Right
+PercentLabel.ZIndex = 4
+PercentLabel.Parent = Panel
+
+local BarBg = Instance.new("Frame")
+BarBg.Size = UDim2.new(1, -52, 0, 10)
+BarBg.Position = UDim2.new(0, 26, 0, 142)
+BarBg.BackgroundColor3 = Color3.fromRGB(55, 55, 63)
+BarBg.BorderSizePixel = 0
+BarBg.ZIndex = 4
+BarBg.Parent = Panel
+local BarBgCorner = Instance.new("UICorner")
+BarBgCorner.CornerRadius = UDim.new(0, 5)
+BarBgCorner.Parent = BarBg
+
+local BarFill = Instance.new("Frame")
+BarFill.Size = UDim2.new(0, 0, 1, 0)
+BarFill.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+BarFill.BorderSizePixel = 0
+BarFill.ZIndex = 5
+BarFill.Parent = BarBg
+local BarFillCorner = Instance.new("UICorner")
+BarFillCorner.CornerRadius = UDim.new(0, 5)
+BarFillCorner.Parent = BarFill
+local BarFillGrad = Instance.new("UIGradient")
+BarFillGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 215, 120)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 175, 55)),
+})
+BarFillGrad.Parent = BarFill
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Size = UDim2.new(1, -40, 0, 18)
+StatusLabel.Position = UDim2.new(0, 26, 0, 174)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "Vui lòng chờ..."
+StatusLabel.TextColor3 = Color3.fromRGB(155, 155, 165)
+StatusLabel.Font = Enum.Font.Gotham
+StatusLabel.TextSize = 10
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+StatusLabel.ZIndex = 4
+StatusLabel.Parent = Panel
+
+local Spinner = Instance.new("Frame")
+Spinner.Size = UDim2.new(0, 10, 0, 10)
+Spinner.Position = UDim2.new(1, -38, 0, 178)
+Spinner.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+Spinner.BorderSizePixel = 0
+Spinner.ZIndex = 4
+Spinner.Parent = Panel
+local SpinnerCorner = Instance.new("UICorner")
+SpinnerCorner.CornerRadius = UDim.new(0, 5)
+SpinnerCorner.Parent = Spinner
+
+task.spawn(function()
+    while LoadGui.Parent do
+        local t = TweenService:Create(Spinner, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.7})
+        t:Play()
+        t.Completed:Wait()
+        if not LoadGui.Parent then break end
+        local t2 = TweenService:Create(Spinner, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0})
+        t2:Play()
+        t2.Completed:Wait()
+    end
+end)
+
+local LoadState = {total = 0, done = 0, failed = 0, current = ""}
+
+local function refreshUI()
+    FileLabel.Text = "Đang tải: " .. (LoadState.current ~= "" and LoadState.current or "—")
+    local pct = LoadState.total > 0 and math.clamp(LoadState.done / LoadState.total, 0, 1) or 0
+    PercentLabel.Text = string.format("%d%%", math.floor(pct * 100))
+    TweenService:Create(BarFill, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(pct, 0, 1, 0)}):Play()
+end
+
+TH.Load = TH.Load or {}
+TH.Load.state = LoadState
+
+function TH.Load.setStatus(text, color)
+    StatusLabel.Text = text
+    StatusLabel.TextColor3 = color or Color3.fromRGB(155, 155, 165)
+end
+
+function TH.Load.setFile(name)
+    LoadState.current = name or ""
+    refreshUI()
+end
+
+function TH.Load.start(files)
+    LoadState.total = #(files or {})
+    LoadState.done = 0
+    LoadState.failed = 0
+    LoadState.current = ""
+    refreshUI()
+    TH.Load.setStatus("Bắt đầu tải...", nil)
+end
+
+function TH.Load.step(name)
+    LoadState.current = name or ""
+    LoadState.done = LoadState.done + 1
+    refreshUI()
+end
+
+function TH.Load.fail(name)
+    LoadState.failed = LoadState.failed + 1
+    TH.Load.setStatus("Lỗi: " .. name, Color3.fromRGB(255, 90, 90))
+end
+
+function TH.Load.finish()
+    LoadState.current = ""
+    PercentLabel.Text = "100%"
+    TweenService:Create(BarFill, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 1, 0)}):Play()
+    TH.Load.setStatus("Hoàn tất!", Color3.fromRGB(120, 255, 140))
+    task.wait(0.5)
+    if not LoadGui.Parent then return end
+    TweenService:Create(Panel, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Position = UDim2.new(0.5, -270, 0.5, -160)}):Play()
+    TweenService:Create(Glow, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1}):Play()
+    for _, d in ipairs(Panel:GetDescendants()) do
+        if d:IsA("TextLabel") then
+            TweenService:Create(d, TweenInfo.new(0.25), {TextTransparency = 1}):Play()
+        end
+    end
+    TweenService:Create(PanelStroke, TweenInfo.new(0.35), {Transparency = 1}):Play()
+    TweenService:Create(BarBg, TweenInfo.new(0.35), {BackgroundTransparency = 1}):Play()
+    TweenService:Create(BarFill, TweenInfo.new(0.35), {BackgroundTransparency = 1}):Play()
+    task.wait(0.4)
+    if LoadGui.Parent then LoadGui:Destroy() end
+end
+
+TH.Load.setTheme = function(t)
+    Glow.BackgroundColor3 = t.glow
+    GlowGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, t.glow),
+        ColorSequenceKeypoint.new(0.5, t.glowAlt),
+        ColorSequenceKeypoint.new(1, t.glow),
+    })
+    Panel.BackgroundColor3 = t.elementBackground
+    PanelStroke.Color = t.accent
+    Title.TextColor3 = t.accent
+    SubTitle.TextColor3 = t.subText
+    FileLabel.TextColor3 = t.text
+    PercentLabel.TextColor3 = t.accent
+    BarBg.BackgroundColor3 = t.elementStroke
+    BarFill.BackgroundColor3 = t.accent
+    BarFillGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, t.accentLight),
+        ColorSequenceKeypoint.new(1, t.accent),
+    })
+    StatusLabel.TextColor3 = t.subText
+    Spinner.BackgroundColor3 = t.accent
+end
