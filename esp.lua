@@ -313,22 +313,24 @@ for _, def in ipairs(EspToggleDefs) do
     knob.Parent = switch
     addCorner(knob, 7)
 
-    local state = false
-    local rowData = {row = row, lbl = lbl, switch = switch, knob = knob, state = false}
+    local state = EspState[def.key] == true
+    local rowData = {row = row, lbl = lbl, switch = switch, knob = knob, state = state}
     table.insert(EspToggleRows, rowData)
 
-    switch.MouseButton1Click:Connect(function()
-        state = not state
+    local function setState(nextState)
+        state = nextState == true
         rowData.state = state
         EspState[def.key] = state
         local t = Themes[TH.currentTheme]
         if state then
-            tween(switch, 0.15, {BackgroundColor3 = t.accent})
-            tween(knob, 0.15, {Position = UDim2.new(1, -16, 0.5, -7), BackgroundColor3 = Color3.fromRGB(255, 255, 255)})
+            switch.BackgroundColor3 = t.accent
+            knob.Position = UDim2.new(1, -16, 0.5, -7)
+            knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
             lbl.TextColor3 = t.accent
         else
-            tween(switch, 0.15, {BackgroundColor3 = Color3.fromRGB(60, 60, 70)})
-            tween(knob, 0.15, {Position = UDim2.new(0, 2, 0.5, -7), BackgroundColor3 = Color3.fromRGB(200, 200, 200)})
+            switch.BackgroundColor3 = Color3.fromRGB(60, 60, 70)
+            knob.Position = UDim2.new(0, 2, 0.5, -7)
+            knob.BackgroundColor3 = Color3.fromRGB(200, 200, 200)
             lbl.TextColor3 = t.text
         end
         if def.key == "Cash" then
@@ -336,7 +338,13 @@ for _, def in ipairs(EspToggleDefs) do
         else
             refreshAllEsp()
         end
-    end)
+        if TH.Settings and not TH.Settings.Loading then TH.Settings.MarkChanged() end
+    end
+    switch.MouseButton1Click:Connect(function() setState(not state) end)
+    if TH.Settings then
+        TH.Settings.Register("Features", "esp_" .. def.key, function() return state end, setState)
+    end
+    setState(state)
 end
 
 Players.PlayerAdded:Connect(function(plr)

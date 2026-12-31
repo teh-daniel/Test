@@ -756,6 +756,27 @@ local savedPositions = {
     combo1 = UDim2.new(0.5, -130, 0.5, -22),
     combo2 = UDim2.new(0.5, 10, 0.5, -22),
 }
+if TH.Settings then
+    local function packPosition(position)
+        return {xs = position.X.Scale, xo = position.X.Offset, ys = position.Y.Scale, yo = position.Y.Offset}
+    end
+    local function unpackPosition(value, fallback)
+        if type(value) ~= "table" then return fallback end
+        return UDim2.new(tonumber(value.xs) or fallback.X.Scale, tonumber(value.xo) or fallback.X.Offset, tonumber(value.ys) or fallback.Y.Scale, tonumber(value.yo) or fallback.Y.Offset)
+    end
+    for _, id in ipairs({"snow", "rpg", "combo1", "combo2"}) do
+        local key = id
+        TH.Settings.Register("AimGUI", "position_" .. key, function() return packPosition(savedPositions[key]) end, function(v)
+            savedPositions[key] = unpackPosition(v, savedPositions[key])
+            local ref = aimGuiRefs[key]
+            if ref and ref.frame and ref.frame.Parent then ref.frame.Position = savedPositions[key] end
+        end)
+    end
+    TH.Settings.Register("AimGUI", "aim_size", function() return guiAimSize end, function(v) if type(v) == "number" then guiAimSize = math.clamp(v, 60, 200) end end)
+    TH.Settings.Register("AimGUI", "aim_transparency", function() return guiAimAlpha end, function(v) if type(v) == "number" then guiAimAlpha = math.clamp(v, 0, 100) end end)
+    TH.Settings.Register("AimGUI", "combo_size", function() return guiComboSize end, function(v) if type(v) == "number" then guiComboSize = math.clamp(v, 60, 200) end end)
+    TH.Settings.Register("AimGUI", "combo_transparency", function() return guiComboAlpha end, function(v) if type(v) == "number" then guiComboAlpha = math.clamp(v, 0, 100) end end)
+end
 
 local function updateAimLockVisuals()
     for _, ref in pairs(aimGuiRefs) do
@@ -923,6 +944,7 @@ local function createAimGui(id, title, fireFunc)
             didMove = true
             frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
             savedPositions[id] = frame.Position
+            if TH.Settings then TH.Settings.MarkChanged() end
         end
     end)
     UserInputService.InputEnded:Connect(function(input)
@@ -1284,7 +1306,6 @@ ConfigLayout.Padding = UDim.new(0, 6)
 ConfigLayout.Parent = ComboConfigRow
 
 local FIXED_SLOTS = 5
-local COMBO_SAVE = "TH_ComboDeck.json"
 local HttpService = game:GetService("HttpService")
 local comboRunning = {[1] = false, [2] = false}
 local COMBO_COOLDOWN = 0.7
@@ -1294,35 +1315,22 @@ local comboState = {
     [2] = {slots = {"", "", "", "", ""}, toggleOn = false, locked = false, cooldownUntil = 0, gui = nil, container = nil, slotList = nil, toggleBtn = nil, lockBtn = nil, slotBtns = {}, stroke = nil, btnStroke = nil, lockStroke = nil, guiRefresh = nil},
 }
 
-local function canFile() return type(readfile) == "function" and type(writefile) == "function" end
-
 local function saveComboCfg()
-    if not canFile() then return end
-    task.delay(0.5, function()
-        local data = {}
-        for i = 1, 2 do data[i] = {slots = comboState[i].slots} end
-        pcall(function() writefile(COMBO_SAVE, HttpService:JSONEncode(data)) end)
-    end)
+    if TH.Settings and not TH.Settings.Loading then TH.Settings.MarkChanged() end
 end
-
-local function loadComboCfg()
-    if not canFile() then return end
-    local ok, raw = pcall(function()
-        if type(isfile) == "function" and not isfile(COMBO_SAVE) then return nil end
-        return readfile(COMBO_SAVE)
-    end)
-    if not ok or type(raw) ~= "string" then return end
-    local ok2, data = pcall(HttpService.JSONDecode, HttpService, raw)
-    if not ok2 or type(data) ~= "table" then return end
-    for i = 1, 2 do
-        if type(data[i]) == "table" and type(data[i].slots) == "table" then
-            for s = 1, FIXED_SLOTS do
-                if type(data[i].slots[s]) == "string" then comboState[i].slots[s] = data[i].slots[s] end
+if TH.Settings then
+    for index = 1, 2 do
+        local comboIndex = index
+        TH.Settings.Register("Combo", "deck" .. comboIndex, function()
+            return {slots = comboState[comboIndex].slots}
+        end, function(value)
+            if type(value) ~= "table" or type(value.slots) ~= "table" then return end
+            for slot = 1, 5 do
+                if type(value.slots[slot]) == "string" then comboState[comboIndex].slots[slot] = value.slots[slot] end
             end
-        end
+        end)
     end
 end
-loadComboCfg()
 
 local function getToolIcon(tool)
     if not tool or not tool:IsA("Tool") then
@@ -1896,6 +1904,7 @@ local function createComboExecGui(idx)
             didMove = true
             frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
             savedPositions["combo" .. idx] = frame.Position
+            if TH.Settings then TH.Settings.MarkChanged() end
         end
     end)
     UserInputService.InputEnded:Connect(function(input)
@@ -1995,6 +2004,7 @@ do
         callback = function(v)
             if isAimLocked then return end
             guiAimSize = v
+            if TH.Settings then TH.Settings.MarkChanged() end
             refreshAimGuis()
         end,
     })
@@ -2008,6 +2018,7 @@ do
         callback = function(v)
             if isAimLocked then return end
             guiAimAlpha = v
+            if TH.Settings then TH.Settings.MarkChanged() end
             refreshAimGuis()
         end,
     })
@@ -2041,6 +2052,7 @@ do
         callback = function(v)
             if comboState[1].locked and comboState[2].locked then return end
             guiComboSize = v
+            if TH.Settings then TH.Settings.MarkChanged() end
             refreshComboGuis()
         end,
     })
@@ -2054,6 +2066,7 @@ do
         callback = function(v)
             if comboState[1].locked and comboState[2].locked then return end
             guiComboAlpha = v
+            if TH.Settings then TH.Settings.MarkChanged() end
             refreshComboGuis()
         end,
     })

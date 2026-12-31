@@ -194,7 +194,7 @@ LoadGui.Parent = PlayerGui
 local Glow = Instance.new("Frame")
 Glow.Size = UDim2.new(0, 520, 0, 220)
 Glow.Position = UDim2.new(0.5, -260, 0.5, -110)
-Glow.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+Glow.BackgroundColor3 = Color3.fromRGB(88, 166, 255)
 Glow.BackgroundTransparency = 0.92
 Glow.BorderSizePixel = 0
 Glow.ZIndex = 2
@@ -204,9 +204,9 @@ GlowCorner.CornerRadius = UDim.new(0, 24)
 GlowCorner.Parent = Glow
 local GlowGrad = Instance.new("UIGradient")
 GlowGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(212, 175, 55)),
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(88, 166, 255)),
     ColorSequenceKeypoint.new(0.5, Color3.fromRGB(140, 90, 200)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 175, 55)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(88, 166, 255)),
 })
 GlowGrad.Rotation = 45
 GlowGrad.Parent = Glow
@@ -223,7 +223,7 @@ local PanelCorner = Instance.new("UICorner")
 PanelCorner.CornerRadius = UDim.new(0, 18)
 PanelCorner.Parent = Panel
 local PanelStroke = Instance.new("UIStroke")
-PanelStroke.Color = Color3.fromRGB(212, 175, 55)
+PanelStroke.Color = Color3.fromRGB(88, 166, 255)
 PanelStroke.Thickness = 1.5
 PanelStroke.Transparency = 0.3
 PanelStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -234,7 +234,7 @@ Title.Size = UDim2.new(1, -40, 0, 34)
 Title.Position = UDim2.new(0, 20, 0, 18)
 Title.BackgroundTransparency = 1
 Title.Text = COMMUNITY_NAME
-Title.TextColor3 = Color3.fromRGB(212, 175, 55)
+Title.TextColor3 = Color3.fromRGB(88, 166, 255)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 22
 Title.TextXAlignment = Enum.TextXAlignment.Left
@@ -270,7 +270,7 @@ PercentLabel.Size = UDim2.new(0, 80, 0, 20)
 PercentLabel.Position = UDim2.new(1, -100, 0, 86)
 PercentLabel.BackgroundTransparency = 1
 PercentLabel.Text = "0%"
-PercentLabel.TextColor3 = Color3.fromRGB(212, 175, 55)
+PercentLabel.TextColor3 = Color3.fromRGB(88, 166, 255)
 PercentLabel.Font = Enum.Font.GothamBold
 PercentLabel.TextSize = 12
 PercentLabel.TextXAlignment = Enum.TextXAlignment.Right
@@ -290,7 +290,7 @@ BarBgCorner.Parent = BarBg
 
 local BarFill = Instance.new("Frame")
 BarFill.Size = UDim2.new(0, 0, 1, 0)
-BarFill.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+BarFill.BackgroundColor3 = Color3.fromRGB(88, 166, 255)
 BarFill.BorderSizePixel = 0
 BarFill.ZIndex = 5
 BarFill.Parent = BarBg
@@ -300,7 +300,7 @@ BarFillCorner.Parent = BarFill
 local BarFillGrad = Instance.new("UIGradient")
 BarFillGrad.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 215, 120)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 175, 55)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(88, 166, 255)),
 })
 BarFillGrad.Parent = BarFill
 
@@ -319,7 +319,7 @@ StatusLabel.Parent = Panel
 local Spinner = Instance.new("Frame")
 Spinner.Size = UDim2.new(0, 10, 0, 10)
 Spinner.Position = UDim2.new(1, -30, 0, 144)
-Spinner.BackgroundColor3 = Color3.fromRGB(212, 175, 55)
+Spinner.BackgroundColor3 = Color3.fromRGB(88, 166, 255)
 Spinner.BorderSizePixel = 0
 Spinner.ZIndex = 4
 Spinner.Parent = Panel
@@ -376,12 +376,17 @@ function TH.Load.step(name)
     refreshUI()
 end
 
-function TH.Load.fail(name)
+function TH.Load.fail(name, err)
     LoadState.failed = LoadState.failed + 1
-    TH.Load.setStatus("Lỗi: " .. name, Color3.fromRGB(255, 90, 90))
+    LoadState.current = name or "unknown"
+    FileLabel.Text = "FAILED: " .. tostring(name) .. " | " .. tostring(err or "unknown error")
+    FileLabel.TextWrapped = true
+    FileLabel.Size = UDim2.new(1, -40, 0, 36)
+    TH.Load.setStatus("Tải module thất bại — xem lỗi chi tiết", Color3.fromRGB(255, 90, 90))
 end
 
 function TH.Load.finish()
+    if LoadState.failed > 0 then return false end
     LoadState.current = ""
     PercentLabel.Text = "100%"
     TweenService:Create(BarFill, TweenInfo.new(0.3, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 1, 0)}):Play()
@@ -400,6 +405,7 @@ function TH.Load.finish()
     TweenService:Create(BarFill, TweenInfo.new(0.35), {BackgroundTransparency = 1}):Play()
     task.wait(0.4)
     if LoadGui.Parent then LoadGui:Destroy() end
+    return true
 end
 
 TH.Load.setTheme = function(t)
@@ -424,3 +430,42 @@ TH.Load.setTheme = function(t)
     StatusLabel.TextColor3 = t.subText
     Spinner.BackgroundColor3 = t.accent
 end
+
+-- Local module bootstrap. gui.lua must exist before every dependent module.
+local MODULES = {
+    "gui.lua",
+    "setting.lua",
+    "home.lua",
+    "fight.lua", -- full implementation; fight1.lua is the overlapping legacy variant
+    "aim.lua",
+    "esp.lua",
+    "farm.lua",
+    "customize.lua",
+    "op.lua",
+}
+
+local function loadModule(fileName)
+    if type(readfile) ~= "function" then error("executor readfile() is unavailable") end
+    if type(loadstring) ~= "function" then error("executor loadstring() is unavailable") end
+    local source = readfile(fileName)
+    if type(source) ~= "string" or source == "" then error("source file is empty or unreadable") end
+    local chunk, compileError = loadstring(source, "@" .. fileName)
+    if not chunk then error("compile error: " .. tostring(compileError)) end
+    return chunk()
+end
+
+TH.Load.start(MODULES)
+for _, fileName in ipairs(MODULES) do
+    TH.Load.setFile(fileName)
+    local ok, result = pcall(loadModule, fileName)
+    if not ok then
+        TH.Load.fail(fileName, result)
+        if TH.Home and TH.Home.SetInitializationStatus then TH.Home.SetInitializationStatus("Failed: " .. fileName) end
+        warn("[TeungHeui] Module " .. fileName .. " failed: " .. tostring(result))
+        return
+    end
+    TH.Load.step(fileName)
+end
+if TH.Home and TH.Home.SetInitializationStatus then TH.Home.SetInitializationStatus("Ready") end
+TH.Load.setStatus("Tất cả module đã tải thành công", Color3.fromRGB(120, 220, 255))
+TH.Load.finish()

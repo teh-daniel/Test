@@ -92,17 +92,19 @@ TH.addGradient = addGradient
 TH.seq = seq
 
 local Themes = {
-    Gold = { name = "Midnight", background = Color3.fromRGB(13, 17, 27), backgroundGrad = Color3.fromRGB(22, 29, 44), topbar = Color3.fromRGB(18, 24, 38), topbarAccent = Color3.fromRGB(30, 42, 65), tabBackground = Color3.fromRGB(24, 33, 50), elementBackground = Color3.fromRGB(27, 37, 56), elementStroke = Color3.fromRGB(62, 78, 105), text = Color3.fromRGB(242, 246, 255), subText = Color3.fromRGB(155, 170, 195), accent = Color3.fromRGB(88, 166, 255), accentLight = Color3.fromRGB(155, 195, 255), tabSelectedText = Color3.fromRGB(10, 20, 34), glow = Color3.fromRGB(70, 130, 235), glowAlt = Color3.fromRGB(130, 105, 235), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.18, blur = false },
+    Midnight = { name = "Midnight", background = Color3.fromRGB(13, 17, 27), backgroundGrad = Color3.fromRGB(22, 29, 44), topbar = Color3.fromRGB(18, 24, 38), topbarAccent = Color3.fromRGB(30, 42, 65), tabBackground = Color3.fromRGB(24, 33, 50), elementBackground = Color3.fromRGB(27, 37, 56), elementStroke = Color3.fromRGB(62, 78, 105), text = Color3.fromRGB(242, 246, 255), subText = Color3.fromRGB(155, 170, 195), accent = Color3.fromRGB(88, 166, 255), accentLight = Color3.fromRGB(155, 195, 255), tabSelectedText = Color3.fromRGB(10, 20, 34), glow = Color3.fromRGB(70, 130, 235), glowAlt = Color3.fromRGB(130, 105, 235), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.18, blur = false },
     Glass = { name = "Glass", background = Color3.fromRGB(60, 85, 130), backgroundGrad = Color3.fromRGB(40, 60, 100), topbar = Color3.fromRGB(45, 65, 105), topbarAccent = Color3.fromRGB(60, 90, 140), tabBackground = Color3.fromRGB(70, 100, 145), elementBackground = Color3.fromRGB(130, 165, 210), elementStroke = Color3.fromRGB(200, 225, 255), text = Color3.fromRGB(255, 255, 255), subText = Color3.fromRGB(215, 230, 245), accent = Color3.fromRGB(120, 220, 255), accentLight = Color3.fromRGB(200, 240, 255), tabSelectedText = Color3.fromRGB(20, 40, 70), glow = Color3.fromRGB(120, 220, 255), glowAlt = Color3.fromRGB(180, 150, 255), backgroundTransparency = 0.35, topbarTransparency = 0.3, elementTransparency = 0.55, blur = true },
-    Christmas = { name = "Giáng sinh", background = Color3.fromRGB(15, 32, 22), backgroundGrad = Color3.fromRGB(25, 48, 32), topbar = Color3.fromRGB(10, 22, 15), topbarAccent = Color3.fromRGB(35, 60, 40), tabBackground = Color3.fromRGB(22, 42, 28), elementBackground = Color3.fromRGB(32, 55, 38), elementStroke = Color3.fromRGB(70, 100, 75), text = Color3.fromRGB(255, 245, 230), subText = Color3.fromRGB(190, 210, 180), accent = Color3.fromRGB(220, 45, 50), accentLight = Color3.fromRGB(255, 200, 80), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(220, 45, 50), glowAlt = Color3.fromRGB(60, 180, 90), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.3, blur = false },
-    White = { name = "Trắng", background = Color3.fromRGB(248, 248, 252), backgroundGrad = Color3.fromRGB(235, 235, 242), topbar = Color3.fromRGB(225, 225, 232), topbarAccent = Color3.fromRGB(210, 210, 220), tabBackground = Color3.fromRGB(238, 238, 245), elementBackground = Color3.fromRGB(245, 245, 250), elementStroke = Color3.fromRGB(205, 205, 215), text = Color3.fromRGB(25, 25, 35), subText = Color3.fromRGB(110, 110, 125), accent = Color3.fromRGB(200, 160, 45), accentLight = Color3.fromRGB(230, 195, 75), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(200, 160, 45), glowAlt = Color3.fromRGB(230, 195, 75), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.15, blur = false },
+    Christmas = { name = "Giáng sinh", background = Color3.fromRGB(15, 32, 22), backgroundGrad = Color3.fromRGB(25, 48, 32), topbar = Color3.fromRGB(10, 22, 15), topbarAccent = Color3.fromRGB(35, 60, 40), tabBackground = Color3.fromRGB(22, 42, 28), elementBackground = Color3.fromRGB(32, 55, 38), elementStroke = Color3.fromRGB(70, 100, 75), text = Color3.fromRGB(255, 245, 230), subText = Color3.fromRGB(190, 210, 180), accent = Color3.fromRGB(220, 45, 50), accentLight = Color3.fromRGB(205, 225, 255), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(220, 45, 50), glowAlt = Color3.fromRGB(60, 180, 90), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.3, blur = false },
+    White = { name = "Trắng", background = Color3.fromRGB(248, 248, 252), backgroundGrad = Color3.fromRGB(235, 235, 242), topbar = Color3.fromRGB(225, 225, 232), topbarAccent = Color3.fromRGB(210, 210, 220), tabBackground = Color3.fromRGB(238, 238, 245), elementBackground = Color3.fromRGB(245, 245, 250), elementStroke = Color3.fromRGB(205, 205, 215), text = Color3.fromRGB(25, 25, 35), subText = Color3.fromRGB(110, 110, 125), accent = Color3.fromRGB(70, 130, 235), accentLight = Color3.fromRGB(130, 175, 255), tabSelectedText = Color3.fromRGB(255, 255, 255), glow = Color3.fromRGB(70, 130, 235), glowAlt = Color3.fromRGB(130, 105, 235), backgroundTransparency = 0, topbarTransparency = 0, elementTransparency = 0.15, blur = false },
 }
-local ThemeOrder = {"Gold", "Glass", "Christmas", "White"}
+Themes.Gold = Themes.Midnight -- legacy key migration; the palette itself is midnight blue/indigo.
+local ThemeOrder = {"Midnight", "Glass", "Christmas", "White"}
 TH.Themes = Themes
 TH.ThemeOrder = ThemeOrder
 
-local currentTheme = _G.TeungHeuiTheme or TH._theme or "Gold"
-if not Themes[currentTheme] then currentTheme = "Gold" end
+local currentTheme = _G.TeungHeuiTheme or TH._theme or "Midnight"
+if currentTheme == "Gold" then currentTheme = "Midnight" end
+if not Themes[currentTheme] then currentTheme = "Midnight" end
 TH.currentTheme = currentTheme
 TH._theme = currentTheme
 _G.TeungHeuiTheme = currentTheme
@@ -171,6 +173,7 @@ MainFrame.ClipsDescendants = true
 MainFrame.Active = true
 MainFrame.ZIndex = 2
 MainFrame.Parent = MainGui
+TH.MainFrame = MainFrame
 addCorner(MainFrame, 14)
 local MainGrad = addGradient(MainFrame, seq({0, Color3.fromRGB(22, 29, 44)}, {0.5, Color3.fromRGB(13, 17, 27)}, {1, Color3.fromRGB(22, 29, 44)}), 135)
 local MainStroke = addStroke(MainFrame, Color3.fromRGB(88, 166, 255), 1.2, 0.4)
@@ -927,6 +930,7 @@ makeDraggable(TitleBar, MainFrame, {{obj = Shadow, offset = UDim2.new(0, 4, 0, 6
     savedMainPos = newPos
     savedShadowPos = newPos + UDim2.new(0, 4, 0, 6)
     savedGlowPos = newPos - UDim2.new(0, 6, 0, 6)
+    if TH.Settings then TH.Settings.MarkChanged() end
 end)
 
 local Hitbox = {

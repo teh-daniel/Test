@@ -1,3 +1,4 @@
+-- Legacy overlapping Fight implementation. load.lua intentionally loads fight.lua only; its unique slider drag-blocker behavior was merged into fight.lua.
 local TH = getgenv().TeungHeui
 assert(TH and TH.MainGui, "")
 
@@ -216,8 +217,8 @@ local function SyncHub()
         autoHitHubBtn.TextColor3 = Color3.fromRGB(100, 255, 100)
     else
         tween(autoHitHubFrame, 0.2, {BackgroundColor3 = Color3.fromRGB(24, 24, 29)})
-        tween(autoHitHubStroke, 0.2, {Color = Color3.fromRGB(212, 175, 55), Transparency = 0.35})
-        autoHitHubBtn.TextColor3 = Color3.fromRGB(212, 175, 55)
+        tween(autoHitHubStroke, 0.2, {Color = Color3.fromRGB(88, 166, 255), Transparency = 0.35})
+        autoHitHubBtn.TextColor3 = Color3.fromRGB(88, 166, 255)
     end
 end
 
@@ -258,7 +259,7 @@ local function CreateAutoHitGui()
     addCorner(frame, 10)
 
     local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(212, 175, 55)
+    stroke.Color = Color3.fromRGB(88, 166, 255)
     stroke.Thickness = 2
     stroke.Transparency = 0.35
     stroke.Parent = frame
@@ -267,7 +268,7 @@ local function CreateAutoHitGui()
     btn.Size = UDim2.new(1, 0, 1, 0)
     btn.BackgroundTransparency = 1
     btn.Text = autoHitEnabled and "ON" or "OFF"
-    btn.TextColor3 = autoHitEnabled and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(212, 175, 55)
+    btn.TextColor3 = autoHitEnabled and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(88, 166, 255)
     btn.Font = Enum.Font.GothamBold
     btn.TextSize = 16
     btn.BorderSizePixel = 0

@@ -1664,6 +1664,23 @@ end
 
 local loveboardLoaded = false
 
+if TH.Settings then
+    TH.Settings.Register("Loveboard", "enabled", function()
+        return loveboardLoaded
+    end, function(enabled)
+        if enabled ~= true or loveboardLoaded then return end
+        loveboardLoaded = true
+        task.spawn(function()
+            InstallGetBoardSpy()
+            local ok, err = pcall(RunLoveboard)
+            if not ok then
+                loveboardLoaded = false
+                warn("[TeungHeui] Loveboard restore failed: " .. tostring(err))
+            end
+        end)
+    end)
+end
+
 OpLoveBtn.MouseButton1Click:Connect(function()
     if loveboardLoaded then
         OpStatus.Text = "Đã nhận Loveboard"
@@ -1679,6 +1696,7 @@ OpLoveBtn.MouseButton1Click:Connect(function()
         InstallGetBoardSpy()
         local ok, err = pcall(RunLoveboard)
         if ok then
+            if TH.Settings then TH.Settings.MarkChanged() end
             OpStatus.Text = "Đã nhận Loveboard"
             OpStatus.TextColor3 = tOp.accent
         else
