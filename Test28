@@ -146,6 +146,8 @@ local S = {
     settingsFile = "AutoBuyProject_Settings.json"
 }
 
+local MAX_RETRY_PER_ITEM = 5
+
 S.t = function(k)
     local langTbl = L[S.lang] or L.vi
     return langTbl[k] or L.vi[k] or tostring(k)
@@ -2613,98 +2615,112 @@ end
 local function tryMethod2Store(target)
     if M.frame.Visible then return false end
     if (target.bought or 0) >= (target.qty or 1) then return false end
-    local _, storeItems = scanBothMethods()
+    local _, storeItems = scanBothMethods(true)
     local wanted = normalize(target.name)
     local maxP = tonumber(target.max) or 50000
-    local bestStore
 
+    local candidates = {}
     for _, it in ipairs(storeItems) do
         local exactName = (normalize(it.name) == wanted)
         local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
         local catOk = matchesCategory(target.itemType, target.category, it.itemType)
         if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
-            if not bestStore or it.priceNum < bestStore.priceNum then
-                bestStore = it
+            table.insert(candidates, it)
+        end
+    end
+    table.sort(candidates, function(a, b) return a.priceNum < b.priceNum end)
+    if #candidates == 0 then return false end
+
+    for _, bestStore in ipairs(candidates) do
+        if (target.bought or 0) >= (target.qty or 1) then return true end
+        if M.frame.Visible then return false end
+
+        local attempts = 0
+        while attempts < MAX_RETRY_PER_ITEM do
+            attempts = attempts + 1
+
+            if attempts > 1 then
+                local _, storeNow = scanBothMethods(true)
+                local stillThere = false
+                for _, it in ipairs(storeNow) do
+                    if it.listingId and it.listingId == bestStore.listingId then stillThere = true break end
+                end
+                if not stillThere then
+                    addActivity({text = "Store: Item đã biến mất, đổi cái khác: " .. bestStore.name, icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
+                    break
+                end
+            end
+
+            local sellerName = bestStore.seller
+            if not sellerName then
+                addActivity({text = "Store: Thiếu Seller cho " .. bestStore.name, icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
+                break
+            end
+            local sellerPlayer = Players:FindFirstChild(sellerName)
+            if not sellerPlayer then
+                local okId, uid = pcall(function() return Players:GetUserIdFromNameAsync(sellerName) end)
+                if okId and uid then sellerPlayer = Players:GetPlayerByUserId(uid) end
+            end
+            if not sellerPlayer then
+                addActivity({text = "Store: Seller offline: " .. tostring(sellerName), icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
+                break
+            end
+
+            local modules = ReplicatedStorage:FindFirstChild("Modules")
+            local net = modules and modules:FindFirstChild("Net")
+            local remote = net and net:FindFirstChild("RF/Trading/PurchaseSaleListing")
+            if not remote then
+                addActivity({text = "Store: Không có Remote", icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
+                return false
+            end
+
+            local historyReady = getTradeHistoryTradeListFrameSilent() ~= nil
+            local beforeSet = historyReady and getHistorySnapshotSet() or nil
+            local beforeTokens = getTokenBalance()
+            local beforeOwned = getOwnedCount()
+
+            local ok, result = pcall(function()
+                return remote:InvokeServer(sellerPlayer, "Store", bestStore.listingId)
+            end)
+
+            if not ok then
+                addActivity({text = "Store Lỗi (lần "..attempts.."): " .. tostring(result), icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
+                task.wait(0.3)
+                continue
+            end
+
+            local matchedEntry, via = waitForPurchaseConfirm(beforeSet, beforeTokens, beforeOwned, bestStore.name, sellerName, bestStore.priceNum, 30)
+
+            if matchedEntry then
+                target.bought = (target.bought or 0) + 1
+                local qty = target.qty or 1
+                local spent = matchedEntry.tokenSpent or bestStore.priceNum
+                addActivity({text = string.format("%s | %s Tokens (%s)", bestStore.name, tostring(spent), os.date("%H:%M:%S")), icon = bestStore.icon or target.icon or "", color = Color3.fromRGB(120,220,150)})
+                if target.bought >= qty then
+                    addActivity({text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, qty), icon = target.icon or "", color = Color3.fromRGB(120,255,180)})
+                end
+                U.renderSelectedItems()
+                S.saveSettings()
+                sendWebhook(S.t("webhookBought") .. ": " .. bestStore.name .. " (" .. tostring(spent) .. " Tokens)")
+                return true
+            end
+
+            local _, store2 = scanBothMethods(true)
+            local still = false
+            for _, it in ipairs(store2) do
+                if it.listingId and it.listingId == bestStore.listingId then still = true break end
+            end
+            if still then
+                addActivity({text = string.format("Store: Chưa xác nhận (lần %d/%d): %s | %s Tokens", attempts, MAX_RETRY_PER_ITEM, bestStore.name, formatPriceValue(bestStore.priceNum, bestStore.price)), icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
+                task.wait(0.3)
+            else
+                addActivity({text = "Store: Item biến mất chưa xác nhận: " .. bestStore.name, icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
+                break
             end
         end
     end
 
-    if not bestStore then return false end
-    if not bestStore.listingId then
-        addActivity({text = "Store: Thiếu ListingId cho " .. bestStore.name, icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
-        return false
-    end
-    local sellerName = bestStore.seller
-    if not sellerName then
-        addActivity({text = "Store: Thiếu Seller cho " .. bestStore.name, icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
-        return false
-    end
-
-    local sellerPlayer = Players:FindFirstChild(sellerName)
-    if not sellerPlayer then
-        local okId, uid = pcall(function() return Players:GetUserIdFromNameAsync(sellerName) end)
-        if okId and uid then
-            sellerPlayer = Players:GetPlayerByUserId(uid)
-        end
-    end
-
-    if not sellerPlayer then
-        addActivity({text = "Store: Seller offline: " .. tostring(sellerName), icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
-        return false
-    end
-
-    local modules = ReplicatedStorage:FindFirstChild("Modules")
-    local net = modules and modules:FindFirstChild("Net")
-    local remote = net and net:FindFirstChild("RF/Trading/PurchaseSaleListing")
-    if not remote then
-        addActivity({text = "Store: Không có Remote", icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
-        return false
-    end
-
-    local historyReady = getTradeHistoryTradeListFrameSilent() ~= nil
-    local beforeSet = historyReady and getHistorySnapshotSet() or nil
-    local beforeTokens = getTokenBalance()
-    local beforeOwned = getOwnedCount()
-
-    local ok, result = pcall(function()
-        return remote:InvokeServer(sellerPlayer, "Store", bestStore.listingId)
-    end)
-
-    if not ok then
-        addActivity({text = "Store Lỗi: " .. tostring(result), icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
-        return false
-    end
-
-    local matchedEntry, via = waitForPurchaseConfirm(beforeSet, beforeTokens, beforeOwned, bestStore.name, sellerName, bestStore.priceNum, 30)
-
-    if not matchedEntry then
-        local _, store2 = scanBothMethods(true)
-        local still = false
-        for _, it in ipairs(store2) do
-            if it.listingId and it.listingId == bestStore.listingId then still = true break end
-        end
-        if not still then
-            matchedEntry = {tokenSpent = bestStore.priceNum}
-            via = "gone"
-        end
-    end
-
-    if not matchedEntry then
-        addActivity({text = string.format("Chưa xác nhận: %s | %s Tokens", bestStore.name, formatPriceValue(bestStore.priceNum, bestStore.price)), icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
-        return false
-    end
-
-    target.bought = (target.bought or 0) + 1
-    local qty = target.qty or 1
-    local spent = matchedEntry.tokenSpent or bestStore.priceNum
-    addActivity({text = string.format("%s | %s Tokens (%s)", bestStore.name, tostring(spent), os.date("%H:%M:%S")), icon = bestStore.icon or target.icon or "", color = Color3.fromRGB(120,220,150)})
-    if target.bought >= qty then
-        addActivity({text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, qty), icon = target.icon or "", color = Color3.fromRGB(120,255,180)})
-    end
-    U.renderSelectedItems()
-    S.saveSettings()
-    sendWebhook(S.t("webhookBought") .. ": " .. bestStore.name .. " (" .. tostring(spent) .. " Tokens)")
-    return true
+    return false
 end
 
 local function findAcceptButton()
@@ -2754,66 +2770,87 @@ end
 local function tryMethod1Sign(target)
     if M.frame.Visible then return false end
     if (target.bought or 0) >= (target.qty or 1) then return false end
-    local signItems = scanBothMethods()
+    local signItems = scanBothMethods(true)
     local wanted = normalize(target.name)
     local maxP = tonumber(target.max) or 50000
-    local bestSign
 
+    local candidates = {}
     for _, it in ipairs(signItems) do
         local exactName = (normalize(it.name) == wanted)
         local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
         local catOk = matchesCategory(target.itemType, target.category, it.itemType)
         if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
-            if not bestSign or it.priceNum < bestSign.priceNum then
-                bestSign = it
+            table.insert(candidates, it)
+        end
+    end
+    table.sort(candidates, function(a, b) return a.priceNum < b.priceNum end)
+    if #candidates == 0 then return false end
+
+    for _, bestSign in ipairs(candidates) do
+        if (target.bought or 0) >= (target.qty or 1) then return true end
+        if M.frame.Visible then return false end
+
+        local attempts = 0
+        while attempts < MAX_RETRY_PER_ITEM do
+            attempts = attempts + 1
+
+            if attempts > 1 then
+                local signNow = scanBothMethods(true)
+                local stillThere = false
+                for _, it in ipairs(signNow) do
+                    if it.buy == bestSign.buy then stillThere = true break end
+                end
+                if not stillThere then
+                    addActivity({text = "Sign: Item đã biến mất, đổi cái khác: " .. bestSign.name, icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
+                    break
+                end
+            end
+
+            closeCurrentPopupIfAny()
+
+            local historyReady = getTradeHistoryTradeListFrameSilent() ~= nil
+            local beforeSet = historyReady and getHistorySnapshotSet() or nil
+            local beforeTokens = getTokenBalance()
+            local beforeOwned = getOwnedCount()
+
+            if not buySignAndAccept(bestSign.buy) then
+                addActivity({text = "Sign: Popup không mở (lần "..attempts.."): " .. bestSign.name, icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
+                task.wait(0.3)
+                continue
+            end
+
+            local matchedEntry, via = waitForPurchaseConfirm(beforeSet, beforeTokens, beforeOwned, bestSign.name, nil, bestSign.priceNum, 30)
+
+            if matchedEntry then
+                target.bought = (target.bought or 0) + 1
+                local qty = target.qty or 1
+                local spent = matchedEntry.tokenSpent or bestSign.priceNum
+                addActivity({text = string.format("%s | %s Tokens (%s)", bestSign.name, tostring(spent), os.date("%H:%M:%S")), icon = bestSign.icon or target.icon or "", color = Color3.fromRGB(120,220,150)})
+                if target.bought >= qty then
+                    addActivity({text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, qty), icon = target.icon or "", color = Color3.fromRGB(120,255,180)})
+                end
+                U.renderSelectedItems()
+                S.saveSettings()
+                sendWebhook(S.t("webhookBought") .. ": " .. bestSign.name .. " (" .. tostring(spent) .. " Tokens)")
+                return true
+            end
+
+            local sign2 = scanBothMethods(true)
+            local still = false
+            for _, it in ipairs(sign2) do
+                if it.buy == bestSign.buy then still = true break end
+            end
+            if still then
+                addActivity({text = string.format("Sign: Chưa xác nhận (lần %d/%d): %s | %s Tokens", attempts, MAX_RETRY_PER_ITEM, bestSign.name, formatPriceValue(bestSign.priceNum, bestSign.price)), icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
+                task.wait(0.3)
+            else
+                addActivity({text = "Sign: Item biến mất chưa xác nhận: " .. bestSign.name, icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
+                break
             end
         end
     end
 
-    if not bestSign then return false end
-
-    closeCurrentPopupIfAny()
-
-    local historyReady = getTradeHistoryTradeListFrameSilent() ~= nil
-    local beforeSet = historyReady and getHistorySnapshotSet() or nil
-    local beforeTokens = getTokenBalance()
-    local beforeOwned = getOwnedCount()
-
-    if not buySignAndAccept(bestSign.buy) then
-        addActivity({text = "Sign: Popup không mở cho " .. bestSign.name, icon = target.icon or "", color = Color3.fromRGB(255,120,120)})
-        return false
-    end
-
-    local matchedEntry, via = waitForPurchaseConfirm(beforeSet, beforeTokens, beforeOwned, bestSign.name, nil, bestSign.priceNum, 30)
-
-    if not matchedEntry then
-        local sign2 = scanBothMethods(true)
-        local still = false
-        for _, it in ipairs(sign2) do
-            if it.buy == bestSign.buy then still = true break end
-        end
-        if not still then
-            matchedEntry = {tokenSpent = bestSign.priceNum}
-            via = "gone"
-        end
-    end
-
-    if not matchedEntry then
-        addActivity({text = string.format("Chưa xác nhận Sign: %s | %s Tokens", bestSign.name, formatPriceValue(bestSign.priceNum, bestSign.price)), icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
-        return false
-    end
-
-    target.bought = (target.bought or 0) + 1
-    local qty = target.qty or 1
-    local spent = matchedEntry.tokenSpent or bestSign.priceNum
-    addActivity({text = string.format("%s | %s Tokens (%s)", bestSign.name, tostring(spent), os.date("%H:%M:%S")), icon = bestSign.icon or target.icon or "", color = Color3.fromRGB(120,220,150)})
-    if target.bought >= qty then
-        addActivity({text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, qty), icon = target.icon or "", color = Color3.fromRGB(120,255,180)})
-    end
-    U.renderSelectedItems()
-    S.saveSettings()
-    sendWebhook(S.t("webhookBought") .. ": " .. bestSign.name .. " (" .. tostring(spent) .. " Tokens)")
-    return true
+    return false
 end
 
 task.spawn(function()
