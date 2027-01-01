@@ -7,14 +7,11 @@ local player = Players.LocalPlayer
 local pg = player:WaitForChild("PlayerGui")
 local ps = player:WaitForChild("PlayerScripts")
 
-local old = pg:FindFirstChild("AutoBuyProject")
-if old then old:Destroy() end
-local old2 = pg:FindFirstChild("IndexAllGUI")
-if old2 then old2:Destroy() end
-local old3 = pg:FindFirstChild("AutoBuyCircle")
-if old3 then old3:Destroy() end
-local old4 = pg:FindFirstChild("SignDebug")
-if old4 then old4:Destroy() end
+-- Dọn GUI cũ
+for _, name in ipairs({"AutoBuyProject", "IndexAllGUI", "AutoBuyCircle", "SignDebug"}) do
+    local old = pg:FindFirstChild(name)
+    if old then old:Destroy() end
+end
 
 local idxCtrl = ps:FindFirstChild("Controllers")
 idxCtrl = idxCtrl and idxCtrl:FindFirstChild("TradeIndex")
@@ -26,138 +23,86 @@ if idxCtrl then
     if ok then ctrl = result end
 end
 
-local ALL = (ctrl and ctrl._all) or { Skins = {}, Weapons = {}, Finishers = {} }
-local OWNED = (ctrl and ctrl._ownedCache) or {}
+-- Bảng chứa dữ liệu và hàm dùng chung
+local C, S, H, UI = {}, {}, {}, {}
 
-local function normalize(s)
-    return tostring(s or ""):lower():gsub("%s+", ""):gsub("[^%w]", "")
-end
+-- Khởi tạo dữ liệu gốc
+C.ALL = (ctrl and ctrl._all) or { Skins = {}, Weapons = {}, Finishers = {} }
+C.OWNED = (ctrl and ctrl._ownedCache) or {}
+C.catalogByName = {}
+C.catalogById = {}
+C.rapCache = {}
+C.STYLES = {}
+C.SKINS_REST = {}
 
-local function buildStylesList()
-    local styles, rest = {}, {}
-    for _, entry in ipairs(ALL.Skins or {}) do
-        local info = entry.Info or {}
-        local name = tostring(info.DisplayName or info.Name or entry.Key or "")
-        local key = tostring(entry.Key or "")
-        if name:lower():find("style", 1, true) or key:lower():find("style", 1, true) then
-            table.insert(styles, entry)
-        else
-            table.insert(rest, entry)
-        end
-    end
-    return styles, rest
-end
-
-local STYLES, SKINS_REST = buildStylesList()
-
-local catalogByName = {}
-local catalogById = {}
-
-local function indexCatalog(list, defaultType)
-    for _, entry in ipairs(list or {}) do
-        local info = entry.Info or {}
-        local name = tostring(info.DisplayName or info.Name or entry.Key or "")
-        local key = tostring(entry.Key or "")
-        local typ = tostring(entry.Type or defaultType or "?")
-        local icon = tostring(info.Icon or info.Image or "")
-        local rarity = tostring(info.Rarity or "Basic")
-        local norm = normalize(name)
-        if norm ~= "" then
-            catalogByName[norm] = { name = name, type = typ, key = key, icon = icon, rarity = rarity }
-        end
-        if key ~= "" then
-            catalogById[key] = { name = name, type = typ, key = key, icon = icon, rarity = rarity }
-        end
-    end
-end
-
-indexCatalog(ALL.Weapons, "Weapon")
-indexCatalog(ALL.Skins, "WeaponSkin")
-indexCatalog(ALL.Finishers, "Finisher")
-
-local RARITY_BG_IMAGE = {
+C.RARITY_BG_IMAGE = {
     Secret = "rbxassetid://102315432648557",
     Legend = "rbxassetid://18541001909",
     Epic = "rbxassetid://18540997794",
     Rare = "rbxassetid://18540994717",
     Basic = "rbxassetid://18540991030"
 }
-local RARITY_BG = {
+C.RARITY_BG = {
     Secret = Color3.fromRGB(46,26,66),
     Legend = Color3.fromRGB(48,38,18),
     Epic = Color3.fromRGB(36,30,60),
     Rare = Color3.fromRGB(24,40,60),
     Basic = Color3.fromRGB(30,34,38)
 }
-local RARITY_BORDER = {
+C.RARITY_BORDER = {
     Secret = Color3.fromRGB(170,90,255),
     Legend = Color3.fromRGB(212,175,55),
     Epic = Color3.fromRGB(120,100,220),
     Rare = Color3.fromRGB(80,150,230),
     Basic = Color3.fromRGB(90,100,110)
 }
-local TYPE_COLORS = {
+C.TYPE_COLORS = {
     WeaponSkin = Color3.fromRGB(90,170,240),
     Weapon = Color3.fromRGB(240,180,60),
     Finisher = Color3.fromRGB(230,90,130)
 }
 
-local rapCache = {}
-local selectedTargets = {}
-local activityLog = {}
-local autoRunning = false
+S.selectedTargets = {}
+S.activityLog = {}
+S.autoRunning = false
+S.currentPTab = "Weapons"
+S.filtered = {}
+S.activeCells = {}
+S.cellPool = {}
+S.running = false
+S.mainOpen = true
+S.savedMainPos = nil
+S.modalMode = "new"
+S.modalEditIndex = nil
+S.modalCurrentItem = nil
+S.debugLines = {}
 
-local function getOwnedMap(cat)
-    if cat == "Skins" or cat == "Styles" then return OWNED.WeaponSkin or {}
-    elseif cat == "Weapons" then return OWNED.Weapon or {}
-    elseif cat == "Finishers" then return OWNED.Finisher or {} end
-    return {}
+-- Các hàm tiện ích cơ bản
+function H.normalize(s)
+    return tostring(s or ""):lower():gsub("%s+", ""):gsub("[^%w]", "")
 end
 
-local function getRAP(entry, ownedMap)
-    local info = entry.Info or {}
-    local key = tostring(entry.Key or "")
-    local candidates = {
-        info.RAP, info.Rap, info.rap, info.RAPValue, info.RapValue,
-        ownedMap and ownedMap.rap and ownedMap.rap[key],
-        ownedMap and ownedMap.RAP and ownedMap.RAP[key]
-    }
-    for _, value in ipairs(candidates) do
-        local n = tonumber(value)
-        if n and n >= 0 then return n end
-    end
-    return rapCache[key]
-end
-
-local function parsePrice(text)
+function H.parsePrice(text)
     if not text then return nil end
-    local s = tostring(text)
-    local num = s:match("([%d,]+)")
-    if num then
-        local cleaned = num:gsub(",", "")
-        return tonumber(cleaned)
-    end
+    local num = tostring(text):match("([%d,]+)")
+    if num then return tonumber(num:gsub(",", "")) end
     return nil
 end
 
-local function getInputType()
-    if UserInputService.TouchEnabled then
-        return Enum.UserInputType.Touch
-    end
-    return Enum.UserInputType.MouseButton1
+function H.getInputType()
+    return UserInputService.TouchEnabled and Enum.UserInputType.Touch or Enum.UserInputType.MouseButton1
 end
 
-local function makeMockInput()
-    local it = getInputType()
+function H.makeMockInput()
     return {
-        UserInputType = it,
+        UserInputType = H.getInputType(),
         Position = Vector3.new(0, 0, 0),
         Delta = Vector3.new(0, 0, 0),
         KeyCode = Enum.KeyCode.Unknown
     }
 end
 
-local function fireAllConnections(signal, ...)
+function H.fireAllConnections(signal, ...)
     if not signal then return false end
     local args = {...}
     local fired = false
@@ -175,21 +120,21 @@ local function fireAllConnections(signal, ...)
     return fired
 end
 
-local function fireAllBtn(btn)
+function H.fireAllBtn(btn)
     if not btn then return false end
-    local mock = makeMockInput()
+    local mock = H.makeMockInput()
     local fired = false
     if typeof(getconnections) == "function" then
         pcall(function()
-            fireAllConnections(btn.MouseButton1Down, 0, 0)
+            H.fireAllConnections(btn.MouseButton1Down, 0, 0)
             task.wait(0.03)
-            fireAllConnections(btn.MouseButton1Up, 0, 0)
+            H.fireAllConnections(btn.MouseButton1Up, 0, 0)
             task.wait(0.03)
-            fireAllConnections(btn.MouseButton1Click)
+            H.fireAllConnections(btn.MouseButton1Click)
             task.wait(0.03)
-            fireAllConnections(btn.Activated, mock, 1)
+            H.fireAllConnections(btn.Activated, mock, 1)
             task.wait(0.03)
-            fireAllConnections(btn.InputBegan, mock, false)
+            H.fireAllConnections(btn.InputBegan, mock, false)
             fired = true
         end)
     end
@@ -220,12 +165,42 @@ local function fireAllBtn(btn)
     return fired
 end
 
-local function resolveCatalog(itemId, name, fallbackType, fallbackIcon, fallbackRarity)
+function H.indexCatalog(list, defaultType)
+    for _, entry in ipairs(list or {}) do
+        local info = entry.Info or {}
+        local name = tostring(info.DisplayName or info.Name or entry.Key or "")
+        local key = tostring(entry.Key or "")
+        local typ = tostring(entry.Type or defaultType or "?")
+        local icon = tostring(info.Icon or info.Image or "")
+        local rarity = tostring(info.Rarity or "Basic")
+        local norm = H.normalize(name)
+        local data = { name = name, type = typ, key = key, icon = icon, rarity = rarity }
+        if norm ~= "" then C.catalogByName[norm] = data end
+        if key ~= "" then C.catalogById[key] = data end
+    end
+end
+
+function H.buildStylesList()
+    local styles, rest = {}, {}
+    for _, entry in ipairs(C.ALL.Skins or {}) do
+        local info = entry.Info or {}
+        local name = tostring(info.DisplayName or info.Name or entry.Key or "")
+        local key = tostring(entry.Key or "")
+        if name:lower():find("style", 1, true) or key:lower():find("style", 1, true) then
+            table.insert(styles, entry)
+        else
+            table.insert(rest, entry)
+        end
+    end
+    C.STYLES, C.SKINS_REST = styles, rest
+end
+
+function H.resolveCatalog(itemId, name, fallbackType, fallbackIcon, fallbackRarity)
     local cat
-    if itemId and itemId ~= "" and catalogById[itemId] then
-        cat = catalogById[itemId]
-    elseif name and name ~= "?" and catalogByName[normalize(name)] then
-        cat = catalogByName[normalize(name)]
+    if itemId and itemId ~= "" and C.catalogById[itemId] then
+        cat = C.catalogById[itemId]
+    elseif name and name ~= "?" and C.catalogByName[H.normalize(name)] then
+        cat = C.catalogByName[H.normalize(name)]
     end
     return {
         itemType = (cat and cat.type) or fallbackType or "?",
@@ -235,137 +210,132 @@ local function resolveCatalog(itemId, name, fallbackType, fallbackIcon, fallback
     }
 end
 
-local function matchesCategory(selType, selCategory, targetType)
-    local st = tostring(selType or ""):lower()
-    local sc = tostring(selCategory or ""):lower()
-    local tt = tostring(targetType or ""):lower()
+function H.matchesCategory(selType, selCategory, targetType)
+    local st, sc, tt = tostring(selType or ""):lower(), tostring(selCategory or ""):lower(), tostring(targetType or ""):lower()
     local isWeaponSel = (st == "weapon") or (sc == "weapons")
     local isFinisherSel = (st == "finisher") or (sc == "finishers")
     local isSkinSel = (st == "weaponskin") or (sc == "skins") or (sc == "styles")
     local targetIsFinisher = tt == "finisher" or tt:find("finisher", 1, true) ~= nil
     local targetIsSkin = tt == "weaponskin" or tt:find("skin", 1, true) ~= nil or tt:find("style", 1, true) ~= nil
     local targetIsWeapon = (tt == "weapon")
-    if isWeaponSel then
-        return targetIsWeapon and not targetIsSkin and not targetIsFinisher
-    elseif isFinisherSel then
-        return targetIsFinisher
-    elseif isSkinSel then
-        return targetIsSkin
-    end
+    if isWeaponSel then return targetIsWeapon and not targetIsSkin and not targetIsFinisher
+    elseif isFinisherSel then return targetIsFinisher
+    elseif isSkinSel then return targetIsSkin end
     return true
 end
 
-local function getItemName(podium)
-    local base = podium:FindFirstChild("Base")
-    if base then
-        local ui = base:FindFirstChild("ItemUI")
-        if ui then
-            local nm = ui:FindFirstChild("ItemName")
-            if nm and nm:IsA("TextLabel") and nm.Text ~= "" and nm.Text ~= "?" and nm.Text ~= "None" then
-                return nm.Text
-            end
-        end
+function H.getOwnedMap(cat)
+    if cat == "Skins" or cat == "Styles" then return C.OWNED.WeaponSkin or {}
+    elseif cat == "Weapons" then return C.OWNED.Weapon or {}
+    elseif cat == "Finishers" then return C.OWNED.Finisher or {} end
+    return {}
+end
+
+function H.getRAP(entry, ownedMap)
+    local info = entry.Info or {}
+    local key = tostring(entry.Key or "")
+    for _, value in ipairs({info.RAP, info.Rap, info.rap, info.RAPValue, info.RapValue, ownedMap and ownedMap.rap and ownedMap.rap[key], ownedMap and ownedMap.RAP and ownedMap.RAP[key]}) do
+        local n = tonumber(value)
+        if n and n >= 0 then return n end
     end
+    return C.rapCache[key]
+end
+
+function H.tween(obj, time, props, style, dir)
+    local t = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out), props)
+    t:Play()
+    return t
+end
+
+function H.formatPriceValue(priceNum, priceText)
+    if priceNum then return tostring(priceNum) end
+    local cleaned = tostring(priceText or "?"):match("([%d,]+)")
+    return cleaned or tostring(priceText or "?")
+end
+
+-- Các hàm đọc dữ liệu từ bàn chơi (Store & Sign)
+function H.getItemName(podium)
+    local base = podium:FindFirstChild("Base")
+    local ui = base and base:FindFirstChild("ItemUI")
+    local nm = ui and ui:FindFirstChild("ItemName")
+    if nm and nm:IsA("TextLabel") and nm.Text ~= "" and nm.Text ~= "?" and nm.Text ~= "None" then return nm.Text end
     local attr = podium:GetAttribute("ItemName")
     if attr and attr ~= "" and attr ~= "?" and attr ~= "None" then return tostring(attr) end
     return nil
 end
 
-local function getItemType(podium)
+function H.getItemType(podium)
     local base = podium:FindFirstChild("Base")
-    if base then
-        local ui = base:FindFirstChild("ItemUI")
-        if ui then
-            local tp = ui:FindFirstChild("ItemType")
-            if tp and tp:IsA("TextLabel") and tp.Text ~= "" and tp.Text ~= "?" and tp.Text ~= "Empty" then
-                return tp.Text
-            end
-        end
-    end
+    local ui = base and base:FindFirstChild("ItemUI")
+    local tp = ui and ui:FindFirstChild("ItemType")
+    if tp and tp:IsA("TextLabel") and tp.Text ~= "" and tp.Text ~= "?" and tp.Text ~= "Empty" then return tp.Text end
     local attr = podium:GetAttribute("ItemType")
     if attr and attr ~= "" and attr ~= "?" and attr ~= "Empty" then return tostring(attr) end
     return nil
 end
 
-local function getPriceText(podium)
+function H.getPriceText(podium)
     local pricePart = podium:FindFirstChild("Price")
-    if pricePart then
-        local sg = pricePart:FindFirstChild("BuySurfaceGui")
-        if sg then
-            local buy = sg:FindFirstChild("Buy")
-            if buy then
-                local lbl = buy:FindFirstChild("TextLabel")
-                if lbl and lbl:IsA("TextLabel") then return lbl.Text end
-            end
-        end
-    end
+    local sg = pricePart and pricePart:FindFirstChild("BuySurfaceGui")
+    local buy = sg and sg:FindFirstChild("Buy")
+    local lbl = buy and buy:FindFirstChild("TextLabel")
+    if lbl and lbl:IsA("TextLabel") then return lbl.Text end
     return nil
 end
 
-local function getItemId(podium)
+function H.getItemId(podium)
     local attr = podium:GetAttribute("ItemId")
-    if attr and attr ~= "" then return tostring(attr) end
-    return nil
+    return (attr and attr ~= "") and tostring(attr) or nil
 end
 
-local function isOffsale(priceText)
+function H.isOffsale(priceText)
     return priceText and tostring(priceText):lower():find("offsale") ~= nil
 end
 
-local function findPodium(pricePart)
+function H.findPodium(pricePart)
     local cur = pricePart.Parent
     while cur and cur ~= workspace do
-        if cur:IsA("Model") and cur:FindFirstChild("Price") and cur:FindFirstChild("Base") then
-            return cur
-        end
+        if cur:IsA("Model") and cur:FindFirstChild("Price") and cur:FindFirstChild("Base") then return cur end
         cur = cur.Parent
     end
     return pricePart.Parent
 end
 
-local function getSellerFromModel(model)
+function H.getSellerFromModel(model)
     if not model then return nil end
-    local attrNames = {"Seller","SellerName","Owner","OwnerName","PlayerName","Username","UserName","Creator","CreatorName","SellerUsername","OwnerUsername","DisplayName"}
-    for _, an in ipairs(attrNames) do
-        local v = model:GetAttribute(an)
-        if typeof(v) == "string" and v ~= "" then return v end
-    end
-    local idAttrNames = {"SellerId","OwnerId","PlayerId","UserId","CreatorId","SellerUserId","OwnerUserId"}
-    for _, an in ipairs(idAttrNames) do
-        local v = model:GetAttribute(an)
-        if typeof(v) == "number" and v > 0 then
-            local p = Players:GetPlayerByUserId(v)
-            if p then return p.Name end
-        end
-    end
-    for _, d in ipairs(model:GetDescendants()) do
-        if d:IsA("StringValue") then
-            local n = d.Name:lower()
-            if n:find("seller") or n:find("owner") or n:find("username") or n:find("player") then
-                if d.Value ~= "" then return d.Value end
-            end
-        elseif d:IsA("ObjectValue") then
-            if d.Value and d.Value:IsA("Player") then return d.Value.Name end
-        elseif d:IsA("TextLabel") or d:IsA("TextButton") then
-            local n = d.Name:lower()
-            if n:find("seller") or n:find("owner") or n:find("username") then
-                if d.Text ~= "" and d.Text ~= "?" then return d.Text end
-            end
-        end
-    end
-    local cur = model
-    while cur and cur ~= workspace do
-        for _, an in ipairs(attrNames) do
-            local v = cur:GetAttribute(an)
+    local attrs = {"Seller","SellerName","Owner","OwnerName","PlayerName","Username","UserName","Creator","CreatorName","SellerUsername","OwnerUsername","DisplayName"}
+    local idAttrs = {"SellerId","OwnerId","PlayerId","UserId","CreatorId","SellerUserId","OwnerUserId"}
+    local function check(inst)
+        for _, an in ipairs(attrs) do
+            local v = inst:GetAttribute(an)
             if typeof(v) == "string" and v ~= "" then return v end
         end
-        for _, an in ipairs(idAttrNames) do
-            local v = cur:GetAttribute(an)
+        for _, an in ipairs(idAttrs) do
+            local v = inst:GetAttribute(an)
             if typeof(v) == "number" and v > 0 then
                 local p = Players:GetPlayerByUserId(v)
                 if p then return p.Name end
             end
         end
+        return nil
+    end
+    local res = check(model)
+    if res then return res end
+    for _, d in ipairs(model:GetDescendants()) do
+        if d:IsA("StringValue") then
+            local n = d.Name:lower()
+            if (n:find("seller") or n:find("owner") or n:find("username") or n:find("player")) and d.Value ~= "" then return d.Value end
+        elseif d:IsA("ObjectValue") and d.Value and d.Value:IsA("Player") then
+            return d.Value.Name
+        elseif (d:IsA("TextLabel") or d:IsA("TextButton")) then
+            local n = d.Name:lower()
+            if (n:find("seller") or n:find("owner") or n:find("username")) and d.Text ~= "" and d.Text ~= "?" then return d.Text end
+        end
+    end
+    local cur = model
+    while cur and cur ~= workspace do
+        local r = check(cur)
+        if r then return r end
         if cur:IsA("Model") and cur:FindFirstChildOfClass("Humanoid") then
             local p = Players:GetPlayerFromCharacter(cur)
             if p then return p.Name end
@@ -375,83 +345,52 @@ local function getSellerFromModel(model)
     return nil
 end
 
-local function getListingId(model)
+function H.getListingId(model)
     if not model then return nil end
-    local attrNames = {"ListingId","ListingID","Listing","SaleId","SaleID","SaleListingId","Id","ID","UUID"}
-    for _, an in ipairs(attrNames) do
+    for _, an in ipairs({"ListingId","ListingID","Listing","SaleId","SaleID","SaleListingId","Id","ID","UUID"}) do
         local v = model:GetAttribute(an)
-        if typeof(v) == "string" and v ~= "" then
-            if v:find("LIST") or v:find("%-") then return v end
-        end
+        if typeof(v) == "string" and v ~= "" and (v:find("LIST") or v:find("%-")) then return v end
     end
     for _, d in ipairs(model:GetDescendants()) do
         if d:IsA("StringValue") then
             local n = d.Name:lower()
-            if n:find("listing") or n:find("saleid") or n:find("listid") then
-                if d.Value ~= "" then return d.Value end
-            end
+            if (n:find("listing") or n:find("saleid") or n:find("listid")) and d.Value ~= "" then return d.Value end
         end
     end
     return nil
 end
 
-local function getSignType(signGui, item, image)
-    local candidates = {
-        image:GetAttribute("ItemType"),
-        image:GetAttribute("Type"),
-        image:GetAttribute("Category"),
-        item:GetAttribute("ItemType"),
-        item:GetAttribute("Type"),
-        item:GetAttribute("Category"),
-        signGui:GetAttribute("ItemType"),
-        signGui:GetAttribute("Type")
-    }
-    for _, v in ipairs(candidates) do
+function H.getSignType(signGui, item, image)
+    for _, v in ipairs({image:GetAttribute("ItemType"), image:GetAttribute("Type"), image:GetAttribute("Category"), item:GetAttribute("ItemType"), item:GetAttribute("Type"), item:GetAttribute("Category"), signGui:GetAttribute("ItemType"), signGui:GetAttribute("Type")}) do
         if typeof(v) == "string" and v ~= "" then return v end
     end
-    local isSkin = image:GetAttribute("IsSkin") or item:GetAttribute("IsSkin")
-    if isSkin == true then return "WeaponSkin" end
+    if (image:GetAttribute("IsSkin") or item:GetAttribute("IsSkin")) == true then return "WeaponSkin" end
     return "?"
 end
 
-local function scanBothMethods()
-    local signResults = {}
-    local storeResults = {}
-    local seenSign = {}
-    local seenPodium = {}
+function H.scanBothMethods()
+    local signResults, storeResults = {}, {}
+    local seenSign, seenPodium = {}, {}
 
     local function readSign(signGui)
         local scroll = signGui:FindFirstChild("ScrollingFrame", true)
         if not scroll then return end
         for _, item in ipairs(scroll:GetChildren()) do
             if item:IsA("Frame") then
-                local image = item:FindFirstChild("Image")
-                local buy = item:FindFirstChild("Buy")
+                local image, buy = item:FindFirstChild("Image"), item:FindFirstChild("Buy")
                 if image and buy then
-                    local name = image:GetAttribute("ItemName")
-                        or (image:FindFirstChild("SkinName") and image.SkinName.Text)
-                        or "?"
+                    local name = image:GetAttribute("ItemName") or (image:FindFirstChild("SkinName") and image.SkinName.Text) or "?"
                     local priceText = buy:FindFirstChild("TextLabel") and buy.TextLabel.Text or "?"
-                    local priceNum = parsePrice(priceText)
                     local itemId = image:GetAttribute("ItemId") or item:GetAttribute("ItemId")
-                    local rawType = getSignType(signGui, item, image)
-                    local resolved = resolveCatalog(itemId, name, rawType, image.Image, "Basic")
+                    local resolved = H.resolveCatalog(itemId, name, H.getSignType(signGui, item, image), image.Image, "Basic")
                     local key = signGui:GetFullName() .. "|" .. item.Name .. "|" .. name
                     if not seenSign[key] then
                         seenSign[key] = true
                         table.insert(signResults, {
-                            signGui = signGui,
-                            item = item,
-                            buy = buy,
-                            image = image,
-                            name = name,
-                            price = priceText,
-                            priceNum = priceNum,
-                            itemId = resolved.key,
-                            itemType = resolved.itemType,
-                            icon = resolved.icon,
-                            rarity = resolved.rarity,
-                            source = "SIGN"
+                            signGui = signGui, item = item, buy = buy, image = image,
+                            name = name, price = priceText, priceNum = H.parsePrice(priceText),
+                            itemId = resolved.key, itemType = resolved.itemType,
+                            icon = resolved.icon, rarity = resolved.rarity, source = "SIGN"
                         })
                     end
                 end
@@ -467,74 +406,56 @@ local function scanBothMethods()
             if d.Name == "SignSurface" and not d:IsDescendantOf(ReplicatedStorage) then
                 readSign(d)
             elseif d.Name == "BuySurfaceGui" and not d:IsDescendantOf(ReplicatedStorage) then
-                local pricePart = d.Parent
-                if pricePart then
-                    local podium = findPodium(pricePart)
-                    if podium and not seenPodium[podium] then
-                        seenPodium[podium] = true
-                        local price = getPriceText(podium)
-                        local itemId = getItemId(podium)
-                        local listingId = getListingId(podium)
-                        local seller = getSellerFromModel(podium)
-                        if not isOffsale(price) and (itemId or listingId) then
-                            local name = getItemName(podium) or "?"
-                            local rawType = getItemType(podium) or "?"
-                            local icon = ""
-                            local base = podium:FindFirstChild("Base")
-                            local ui = base and base:FindFirstChild("ItemUI")
-                            local img = ui and (ui:FindFirstChild("Icon") or ui:FindFirstChild("Image") or ui:FindFirstChild("ItemIcon"))
-                            if img and (img:IsA("ImageLabel") or img:IsA("ImageButton")) then
-                                icon = img.Image
-                            end
-                            local resolved = resolveCatalog(itemId, name, rawType, icon, "Basic")
-                            table.insert(storeResults, {
-                                podium = podium,
-                                name = name,
-                                itemType = resolved.itemType,
-                                rawType = rawType,
-                                price = price or "?",
-                                priceNum = parsePrice(price),
-                                itemId = resolved.key,
-                                listingId = listingId,
-                                seller = seller,
-                                icon = resolved.icon,
-                                rarity = resolved.rarity,
-                                source = "STORE"
-                            })
-                        end
+                local podium = d.Parent and H.findPodium(d.Parent)
+                if podium and not seenPodium[podium] then
+                    seenPodium[podium] = true
+                    local price = H.getPriceText(podium)
+                    local itemId = H.getItemId(podium)
+                    local listingId = H.getListingId(podium)
+                    local seller = H.getSellerFromModel(podium)
+                    if not H.isOffsale(price) and (itemId or listingId) then
+                        local name = H.getItemName(podium) or "?"
+                        local rawType = H.getItemType(podium) or "?"
+                        local icon = ""
+                        local base = podium:FindFirstChild("Base")
+                        local ui = base and base:FindFirstChild("ItemUI")
+                        local img = ui and (ui:FindFirstChild("Icon") or ui:FindFirstChild("Image") or ui:FindFirstChild("ItemIcon"))
+                        if img and (img:IsA("ImageLabel") or img:IsA("ImageButton")) then icon = img.Image end
+                        local resolved = H.resolveCatalog(itemId, name, rawType, icon, "Basic")
+                        table.insert(storeResults, {
+                            podium = podium, name = name, itemType = resolved.itemType, rawType = rawType,
+                            price = price or "?", priceNum = H.parsePrice(price),
+                            itemId = resolved.key, listingId = listingId, seller = seller,
+                            icon = resolved.icon, rarity = resolved.rarity, source = "STORE"
+                        })
                     end
                 end
             end
         end
     end
-
     return signResults, storeResults
 end
 
-local function checkPopupType(tr)
+-- Lịch sử giao dịch
+function H.checkPopupType(tr)
     if not tr then return "none", "" end
     local content = tr:FindFirstChild("Content")
     local txt = (content and content:IsA("TextLabel")) and content.Text or ""
     local low = txt:lower()
-    if low:find("trade request") then
-        return "trade", txt
-    elseif low:find("do you want to buy") then
-        return "buy", txt
-    end
+    if low:find("trade request") then return "trade", txt
+    elseif low:find("do you want to buy") then return "buy", txt end
     return "other", txt
 end
 
-local function closeCurrentPopupIfAny()
+function H.closeCurrentPopupIfAny()
     local popup = pg:FindFirstChild("SignConfirmPopup")
     if not popup or not popup.Enabled then return false end
     local tr = popup:FindFirstChild("TradeRequest")
     if not tr then return false end
-    local kind = checkPopupType(tr)
+    local kind = H.checkPopupType(tr)
     if kind == "trade" or kind == "buy" then
         local decline = tr:FindFirstChild("Decline")
-        if decline then
-            fireAllBtn(decline)
-        end
+        if decline then H.fireAllBtn(decline) end
         popup.Enabled = false
         task.wait(0.25)
         return true
@@ -542,7 +463,7 @@ local function closeCurrentPopupIfAny()
     return false
 end
 
-local function getTradeHistoryTradeListFrameSilent()
+function H.getTradeHistoryTradeListFrameSilent()
     local th = pg:FindFirstChild("TradeHistory")
     if not th then return nil end
     local f = th:FindFirstChild("Frame")
@@ -551,18 +472,15 @@ local function getTradeHistoryTradeListFrameSilent()
     return tl and tl:FindFirstChild("PageFrame")
 end
 
-local function parseHistoryToken(currencyText)
+function H.parseHistoryToken(currencyText)
     if not currencyText then return nil end
     local neg = tostring(currencyText):match("%-%s*([%d,]+)")
-    if neg then
-        return tonumber(neg:gsub(",", ""))
-    end
-    return nil
+    return neg and tonumber(neg:gsub(",", "")) or nil
 end
 
-local function readTradeHistoryDetailedSilent()
+function H.readTradeHistoryDetailedSilent()
     local entries = {}
-    local pf = getTradeHistoryTradeListFrameSilent()
+    local pf = H.getTradeHistoryTradeListFrameSilent()
     if not pf then return entries end
     for _, child in ipairs(pf:GetChildren()) do
         if (child:IsA("ImageLabel") or child:IsA("Frame")) and child.Name ~= "Template" then
@@ -573,1470 +491,51 @@ local function readTradeHistoryDetailedSilent()
             local itemsFrame = child:FindFirstChild("Items")
             if itemsFrame then
                 for _, it in ipairs(itemsFrame:GetChildren()) do
-                    if it:IsA("ImageLabel") then
-                        local n = it.Name
-                        if n ~= "Rare" and n ~= "Epic" and n ~= "Legend" and n ~= "Basic" and n ~= "Secret" and n ~= "Arrows" then
-                            table.insert(items, n)
-                        end
+                    if it:IsA("ImageLabel") and not table.find({"Rare","Epic","Legend","Basic","Secret","Arrows"}, it.Name) then
+                        table.insert(items, it.Name)
                     end
                 end
             end
-            local seller
             local infoText = userinfo and tostring(userinfo.Text) or ""
-            local m = infoText:match("@([%w_%-]+)")
-            if m then seller = m end
+            local seller = infoText:match("@([%w_%-]+)")
             table.insert(entries, {
-                name = child.Name,
-                seller = seller,
-                userinfo = infoText,
+                name = child.Name, seller = seller, userinfo = infoText,
                 currency = currency and currency.Text or "",
-                tokenSpent = parseHistoryToken(currency and currency.Text),
-                date = dateLbl and dateLbl.Text or "",
-                items = items
+                tokenSpent = H.parseHistoryToken(currency and currency.Text),
+                date = dateLbl and dateLbl.Text or "", items = items
             })
         end
     end
     return entries
 end
 
-local function historyMatchesPurchase(entry, itemName, sellerName, price)
+function H.historyMatchesPurchase(entry, itemName, sellerName, price)
     if not entry then return false end
-    local wanted = normalize(itemName)
+    local wanted = H.normalize(itemName)
     local itemOk = false
     for _, n in ipairs(entry.items or {}) do
-        if normalize(n) == wanted then
-            itemOk = true
-            break
-        end
+        if H.normalize(n) == wanted then itemOk = true break end
     end
     if not itemOk then return false end
-    if sellerName and entry.seller and tostring(entry.seller):lower() ~= tostring(sellerName):lower() then
-        return false
-    end
-    if price and entry.tokenSpent and tonumber(entry.tokenSpent) ~= tonumber(price) then
-        return false
-    end
-    if price and not entry.tokenSpent then return false end
+    if sellerName and entry.seller and tostring(entry.seller):lower() ~= tostring(sellerName):lower() then return false end
+    if price and (not entry.tokenSpent or tonumber(entry.tokenSpent) ~= tonumber(price)) then return false end
     return true
 end
 
-local function getHistorySnapshotSet()
+function H.getHistorySnapshotSet()
     local set = {}
-    for _, e in ipairs(readTradeHistoryDetailedSilent()) do
-        set[e.name] = e
-    end
+    for _, e in ipairs(H.readTradeHistoryDetailedSilent()) do set[e.name] = e end
     return set
 end
 
-local screen = Instance.new("ScreenGui")
-screen.Name = "AutoBuyProject"
-screen.ResetOnSpawn = false
-screen.IgnoreGuiInset = true
-screen.DisplayOrder = 99999
-screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screen.Parent = pg
-
-local circleScreen = Instance.new("ScreenGui")
-circleScreen.Name = "AutoBuyCircle"
-circleScreen.ResetOnSpawn = false
-circleScreen.IgnoreGuiInset = true
-circleScreen.DisplayOrder = 100000
-circleScreen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-circleScreen.Parent = pg
-
-local camera = workspace.CurrentCamera
-local viewport = camera and camera.ViewportSize or Vector2.new(800,600)
-local MAIN_W = math.clamp(viewport.X - 40, 320, 430)
-local MAIN_H = math.clamp(viewport.Y - 60, 220, 270)
-
-local frame = Instance.new("Frame")
-frame.Name = "MainFrame"
-frame.Size = UDim2.fromOffset(MAIN_W, MAIN_H)
-frame.Position = UDim2.new(0.5, -MAIN_W/2, 0.5, -MAIN_H/2)
-frame.BackgroundColor3 = Color3.fromRGB(10,10,12)
-frame.BorderSizePixel = 0
-frame.Active = true
-frame.ClipsDescendants = false
-frame.Parent = screen
-local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0,14); fc.Parent = frame
-local fs = Instance.new("UIStroke"); fs.Color = Color3.fromRGB(65,65,75); fs.Thickness = 1.2; fs.Parent = frame
-
-local topBar = Instance.new("Frame")
-topBar.Name = "TopBar"
-topBar.Size = UDim2.new(1,-20,0,36)
-topBar.Position = UDim2.fromOffset(10,10)
-topBar.BackgroundColor3 = Color3.fromRGB(26,26,32)
-topBar.BorderSizePixel = 0
-topBar.Active = true
-topBar.Parent = frame
-local tbc = Instance.new("UICorner"); tbc.CornerRadius = UDim.new(0,9); tbc.Parent = topBar
-local tbs = Instance.new("UIStroke"); tbs.Color = Color3.fromRGB(75,75,85); tbs.Thickness = 1; tbs.Parent = topBar
-
-local tokenPill = Instance.new("Frame")
-tokenPill.Name = "TokenPill"
-tokenPill.Size = UDim2.fromOffset(112, 24)
-tokenPill.Position = UDim2.fromOffset(8, 6)
-tokenPill.BackgroundColor3 = Color3.fromRGB(14,14,18)
-tokenPill.BorderSizePixel = 0
-tokenPill.Parent = topBar
-local tpc = Instance.new("UICorner"); tpc.CornerRadius = UDim.new(0,6); tpc.Parent = tokenPill
-local tps = Instance.new("UIStroke"); tps.Color = Color3.fromRGB(65,65,75); tps.Thickness = 1; tps.Parent = tokenPill
-
-local tokenRow = Instance.new("Frame")
-tokenRow.Size = UDim2.new(1,-12,1,0)
-tokenRow.Position = UDim2.fromOffset(6,0)
-tokenRow.BackgroundTransparency = 1
-tokenRow.Parent = tokenPill
-
-local tokenRowLayout = Instance.new("UIListLayout")
-tokenRowLayout.FillDirection = Enum.FillDirection.Horizontal
-tokenRowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-tokenRowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-tokenRowLayout.Padding = UDim.new(0, 4)
-tokenRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
-tokenRowLayout.Parent = tokenRow
-
-local tokenLabel = Instance.new("TextLabel")
-tokenLabel.LayoutOrder = 1
-tokenLabel.AutomaticSize = Enum.AutomaticSize.X
-tokenLabel.Size = UDim2.new(0,0,1,0)
-tokenLabel.BackgroundTransparency = 1
-tokenLabel.Text = "Tokens: ?"
-tokenLabel.TextColor3 = Color3.fromRGB(240,240,245)
-tokenLabel.Font = Enum.Font.GothamBold
-tokenLabel.TextSize = 9
-tokenLabel.TextXAlignment = Enum.TextXAlignment.Left
-tokenLabel.Parent = tokenRow
-
-local tokenIcon = Instance.new("ImageLabel")
-tokenIcon.LayoutOrder = 2
-tokenIcon.Size = UDim2.fromOffset(15,15)
-tokenIcon.BackgroundTransparency = 1
-tokenIcon.ScaleType = Enum.ScaleType.Fit
-tokenIcon.Parent = tokenRow
-
-local openPickerBtn = Instance.new("TextButton")
-openPickerBtn.Size = UDim2.new(1,-196,1,0)
-openPickerBtn.Position = UDim2.fromOffset(126,0)
-openPickerBtn.BackgroundTransparency = 1
-openPickerBtn.Text = "Danh sách item  v"
-openPickerBtn.TextColor3 = Color3.fromRGB(245,245,250)
-openPickerBtn.Font = Enum.Font.GothamBold
-openPickerBtn.TextSize = 11
-openPickerBtn.Parent = topBar
-
-local startBtn = Instance.new("TextButton")
-startBtn.Size = UDim2.fromOffset(52,22)
-startBtn.Position = UDim2.new(1,-112,0,7)
-startBtn.BackgroundColor3 = Color3.fromRGB(60,160,90)
-startBtn.BorderSizePixel = 0
-startBtn.Text = "BẮT ĐẦU"
-startBtn.TextColor3 = Color3.new(1,1,1)
-startBtn.Font = Enum.Font.GothamBold
-startBtn.TextSize = 7
-startBtn.Parent = topBar
-local sbc = Instance.new("UICorner"); sbc.CornerRadius = UDim.new(0,5); sbc.Parent = startBtn
-
-local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.fromOffset(22,22)
-minBtn.Position = UDim2.new(1,-56,0,7)
-minBtn.BackgroundColor3 = Color3.fromRGB(90,90,110)
-minBtn.BorderSizePixel = 0
-minBtn.Text = "—"
-minBtn.TextColor3 = Color3.new(1,1,1)
-minBtn.Font = Enum.Font.GothamBold
-minBtn.TextSize = 11
-minBtn.Parent = topBar
-local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0,5); mbc.Parent = minBtn
-
-local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.fromOffset(22,22)
-closeBtn.Position = UDim2.new(1,-30,0,7)
-closeBtn.BackgroundColor3 = Color3.fromRGB(160,60,60)
-closeBtn.BorderSizePixel = 0
-closeBtn.Text = "X"
-closeBtn.TextColor3 = Color3.new(1,1,1)
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 10
-closeBtn.Parent = topBar
-local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0,5); cbc.Parent = closeBtn
-
-local leftPanel = Instance.new("Frame")
-leftPanel.Size = UDim2.new(0.48,-16,1,-64)
-leftPanel.Position = UDim2.fromOffset(10,52)
-leftPanel.BackgroundColor3 = Color3.fromRGB(28,28,34)
-leftPanel.BorderSizePixel = 0
-leftPanel.ClipsDescendants = false
-leftPanel.Parent = frame
-local lpc = Instance.new("UICorner"); lpc.CornerRadius = UDim.new(0,10); lpc.Parent = leftPanel
-local lps = Instance.new("UIStroke"); lps.Color = Color3.fromRGB(65,65,75); lps.Thickness = 1; lps.Parent = leftPanel
-
-local leftTitle = Instance.new("TextLabel")
-leftTitle.Size = UDim2.new(1,-20,0,22)
-leftTitle.Position = UDim2.fromOffset(10,6)
-leftTitle.BackgroundTransparency = 1
-leftTitle.Text = "Item"
-leftTitle.TextColor3 = Color3.fromRGB(245,245,250)
-leftTitle.Font = Enum.Font.GothamBold
-leftTitle.TextSize = 13
-leftTitle.TextXAlignment = Enum.TextXAlignment.Left
-leftTitle.Parent = leftPanel
-
-local leftLine = Instance.new("Frame")
-leftLine.Size = UDim2.new(1,-20,0,1)
-leftLine.Position = UDim2.fromOffset(10,29)
-leftLine.BackgroundColor3 = Color3.fromRGB(70,70,80)
-leftLine.BorderSizePixel = 0
-leftLine.Parent = leftPanel
-
-local itemScroll = Instance.new("ScrollingFrame")
-itemScroll.Size = UDim2.new(1,-14,1,-38)
-itemScroll.Position = UDim2.fromOffset(7,34)
-itemScroll.BackgroundTransparency = 1
-itemScroll.BorderSizePixel = 0
-itemScroll.ScrollBarThickness = 3
-itemScroll.ScrollBarImageColor3 = Color3.fromRGB(200,165,60)
-itemScroll.CanvasSize = UDim2.new(0,0,0,0)
-itemScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-itemScroll.Parent = leftPanel
-local ilayout = Instance.new("UIListLayout")
-ilayout.Padding = UDim.new(0,6)
-ilayout.Parent = itemScroll
-local ipad = Instance.new("UIPadding")
-ipad.PaddingLeft = UDim.new(0,2)
-ipad.PaddingRight = UDim.new(0,2)
-ipad.PaddingBottom = UDim.new(0,4)
-ipad.Parent = itemScroll
-
-local rightPanel = Instance.new("Frame")
-rightPanel.Size = UDim2.new(0.52,-16,1,-64)
-rightPanel.Position = UDim2.new(0.48,6,0,52)
-rightPanel.BackgroundColor3 = Color3.fromRGB(28,28,34)
-rightPanel.BorderSizePixel = 0
-rightPanel.ClipsDescendants = false
-rightPanel.Parent = frame
-local rpc = Instance.new("UICorner"); rpc.CornerRadius = UDim.new(0,10); rpc.Parent = rightPanel
-local rps = Instance.new("UIStroke"); rps.Color = Color3.fromRGB(65,65,75); rps.Thickness = 1; rps.Parent = rightPanel
-
-local rightTitle = Instance.new("TextLabel")
-rightTitle.Size = UDim2.new(1,-20,0,22)
-rightTitle.Position = UDim2.fromOffset(10,6)
-rightTitle.BackgroundTransparency = 1
-rightTitle.Text = "Hoạt động"
-rightTitle.TextColor3 = Color3.fromRGB(245,245,250)
-rightTitle.Font = Enum.Font.GothamBold
-rightTitle.TextSize = 13
-rightTitle.TextXAlignment = Enum.TextXAlignment.Left
-rightTitle.Parent = rightPanel
-
-local rightLine = Instance.new("Frame")
-rightLine.Size = UDim2.new(1,-20,0,1)
-rightLine.Position = UDim2.fromOffset(10,29)
-rightLine.BackgroundColor3 = Color3.fromRGB(70,70,80)
-rightLine.BorderSizePixel = 0
-rightLine.Parent = rightPanel
-
-local activityScroll = Instance.new("ScrollingFrame")
-activityScroll.Size = UDim2.new(1,-14,1,-38)
-activityScroll.Position = UDim2.fromOffset(7,34)
-activityScroll.BackgroundTransparency = 1
-activityScroll.BorderSizePixel = 0
-activityScroll.ScrollBarThickness = 3
-activityScroll.ScrollBarImageColor3 = Color3.fromRGB(200,165,60)
-activityScroll.CanvasSize = UDim2.new(0,0,0,0)
-activityScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-activityScroll.Parent = rightPanel
-local alayout = Instance.new("UIListLayout")
-alayout.Padding = UDim.new(0,4)
-alayout.Parent = activityScroll
-local apad = Instance.new("UIPadding")
-apad.PaddingLeft = UDim.new(0,2)
-apad.PaddingRight = UDim.new(0,2)
-apad.PaddingBottom = UDim.new(0,4)
-apad.Parent = activityScroll
-
-local circleGlow = Instance.new("Frame")
-circleGlow.Size = UDim2.fromOffset(52,52)
-circleGlow.AnchorPoint = Vector2.new(0.5,0)
-circleGlow.Position = UDim2.new(0.5,0,0,12)
-circleGlow.BackgroundColor3 = Color3.fromRGB(212,175,55)
-circleGlow.BackgroundTransparency = 0.82
-circleGlow.BorderSizePixel = 0
-circleGlow.Visible = false
-circleGlow.ZIndex = 0
-circleGlow.Parent = circleScreen
-local cgc = Instance.new("UICorner"); cgc.CornerRadius = UDim.new(1,0); cgc.Parent = circleGlow
-
-local circleBtn = Instance.new("TextButton")
-circleBtn.Size = UDim2.fromOffset(44,44)
-circleBtn.AnchorPoint = Vector2.new(0.5,0)
-circleBtn.Position = UDim2.new(0.5,0,0,16)
-circleBtn.BackgroundColor3 = Color3.fromRGB(16,16,20)
-circleBtn.Text = "AB"
-circleBtn.TextColor3 = Color3.fromRGB(212,175,55)
-circleBtn.Font = Enum.Font.GothamBold
-circleBtn.TextSize = 12
-circleBtn.BorderSizePixel = 0
-circleBtn.AutoButtonColor = false
-circleBtn.Visible = false
-circleBtn.ZIndex = 2
-circleBtn.ClipsDescendants = true
-circleBtn.Parent = circleScreen
-local cbc2 = Instance.new("UICorner"); cbc2.CornerRadius = UDim.new(1,0); cbc2.Parent = circleBtn
-local cbs = Instance.new("UIStroke"); cbs.Color = Color3.fromRGB(212,175,55); cbs.Thickness = 1.5; cbs.Transparency = 0.15; cbs.Parent = circleBtn
-
-local mainScale = Instance.new("UIScale"); mainScale.Parent = frame
-
-local savedMainPos = frame.Position
-local mainOpen = true
-
-local function tween(obj, time, props, style, dir)
-    local t = TweenService:Create(obj, TweenInfo.new(time, style or Enum.EasingStyle.Quart, dir or Enum.EasingDirection.Out), props)
-    t:Play()
-    return t
-end
-
-local function hideMain()
-    if not mainOpen then return end
-    mainOpen = false
-    savedMainPos = frame.Position
-    circleBtn.Visible = true
-    circleGlow.Visible = true
-    circleBtn.Size = UDim2.fromOffset(44,44)
-    circleGlow.Size = UDim2.fromOffset(52,52)
-
-    local circleAbs = circleBtn.AbsolutePosition
-    local circleSize = circleBtn.AbsoluteSize
-    local cx = circleAbs.X + circleSize.X/2
-    local cy = circleAbs.Y + circleSize.Y/2
-    local mainW = frame.AbsoluteSize.X
-    local mainH = frame.AbsoluteSize.Y
-    local targetPos = UDim2.fromOffset(cx - mainW/2, cy - mainH/2)
-
-    tween(frame, 0.3, {Position = targetPos}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-    tween(mainScale, 0.3, {Scale = 0}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-    task.delay(0.32, function()
-        if mainOpen then return end
-        frame.Visible = false
-    end)
-end
-
-local function showMain()
-    if mainOpen then return end
-    mainOpen = true
-    local circleAbs = circleBtn.AbsolutePosition
-    local circleSize = circleBtn.AbsoluteSize
-    local cx = circleAbs.X + circleSize.X/2
-    local cy = circleAbs.Y + circleSize.Y/2
-    local mainW = frame.AbsoluteSize.X
-    local mainH = frame.AbsoluteSize.Y
-
-    circleBtn.Visible = false
-    circleGlow.Visible = false
-
-    frame.Position = UDim2.fromOffset(cx - mainW/2, cy - mainH/2)
-    mainScale.Scale = 0
-    frame.Visible = true
-    tween(frame, 0.35, {Position = savedMainPos}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-    tween(mainScale, 0.35, {Scale = 1}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-end
-
-local cDragging, cDragStart, cStartPos, cDragInput, cDidMove = false, nil, nil, nil, false
-circleBtn.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        cDragging = true
-        cDragStart = input.Position
-        cStartPos = circleBtn.Position
-        cDragInput = input
-        cDidMove = false
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if not cDragging or input ~= cDragInput then return end
-    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-        local delta = input.Position - cDragStart
-        if delta.Magnitude > 6 then
-            cDidMove = true
-            circleBtn.Position = UDim2.new(cStartPos.X.Scale, cStartPos.X.Offset + delta.X, cStartPos.Y.Scale, cStartPos.Y.Offset + delta.Y)
-            circleGlow.Position = UDim2.new(circleBtn.Position.X.Scale, circleBtn.Position.X.Offset, circleBtn.Position.Y.Scale, circleBtn.Position.Y.Offset - 4)
-        end
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if not cDragging or input ~= cDragInput then return end
-    cDragging = false
-    cDragInput = nil
-    if not cDidMove and not mainOpen then
-        showMain()
-    end
-    cDidMove = false
-end)
-
-local function updateTokenPill()
-    local tl = pg:FindFirstChild("TradeList")
-    if not tl then return end
-    local main = tl:FindFirstChild("Main")
-    if not main then return end
-    local ta = main:FindFirstChild("TokenAmount")
-    local taText = ta and ta:FindFirstChild("TextLabel")
-    if taText and taText:IsA("TextLabel") then
-        local num = tostring(taText.Text):match("(%d[%d,]*)")
-        tokenLabel.Text = "Tokens: " .. (num or "?")
-    end
-    local ci = main:FindFirstChild("CoinIcon")
-    if ci and (ci:IsA("ImageLabel") or ci:IsA("ImageButton")) then
-        tokenIcon.Image = ci.Image
-    end
-end
-
-task.spawn(function()
-    while screen.Parent do
-        task.wait(0.5)
-        pcall(updateTokenPill)
-    end
-end)
-
-local function renderActivity()
-    for _, c in ipairs(activityScroll:GetChildren()) do
-        if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
-    end
-    for idx, entry in ipairs(activityLog) do
-        local row = Instance.new("Frame")
-        row.Size = UDim2.new(1,-4,0,28)
-        row.BackgroundTransparency = 1
-        row.LayoutOrder = idx
-        row.Parent = activityScroll
-
-        if entry.icon and entry.icon ~= "" then
-            local ico = Instance.new("ImageLabel")
-            ico.Size = UDim2.fromOffset(18,18)
-            ico.Position = UDim2.fromOffset(2,5)
-            ico.BackgroundTransparency = 1
-            ico.Image = entry.icon
-            ico.ScaleType = Enum.ScaleType.Fit
-            ico.Parent = row
-        end
-
-        local txt = Instance.new("TextLabel")
-        txt.Size = UDim2.new(1, entry.icon and -24 or -4, 1, 0)
-        txt.Position = UDim2.fromOffset(entry.icon and 22 or 2, 0)
-        txt.BackgroundTransparency = 1
-        txt.Text = entry.text or ""
-        txt.TextColor3 = entry.color or Color3.fromRGB(240,240,245)
-        txt.Font = Enum.Font.GothamMedium
-        txt.TextSize = 8
-        txt.TextWrapped = true
-        txt.TextXAlignment = Enum.TextXAlignment.Left
-        txt.Parent = row
-    end
-end
-
-local function addActivity(entry)
-    table.insert(activityLog, 1, entry)
-    if #activityLog > 80 then table.remove(activityLog) end
-    renderActivity()
-end
-
-local renderSelectedItems
-
-local tokenModal = Instance.new("Frame")
-tokenModal.Name = "TokenModal"
-tokenModal.Size = UDim2.fromOffset(270,146)
-tokenModal.Position = UDim2.new(0.5,-135,0.5,-73)
-tokenModal.BackgroundColor3 = Color3.fromRGB(20,20,26)
-tokenModal.BorderSizePixel = 0
-tokenModal.Active = true
-tokenModal.Visible = false
-tokenModal.ZIndex = 100
-tokenModal.Parent = screen
-local tmc = Instance.new("UICorner"); tmc.CornerRadius = UDim.new(0,10); tmc.Parent = tokenModal
-local tms = Instance.new("UIStroke"); tms.Color = Color3.fromRGB(100,100,115); tms.Thickness = 1; tms.Parent = tokenModal
-
-local modalHeader = Instance.new("Frame")
-modalHeader.Size = UDim2.new(1,0,0,32)
-modalHeader.BackgroundColor3 = Color3.fromRGB(28,28,34)
-modalHeader.BorderSizePixel = 0
-modalHeader.ZIndex = 101
-modalHeader.Parent = tokenModal
-local mhc = Instance.new("UICorner"); mhc.CornerRadius = UDim.new(0,10); mhc.Parent = modalHeader
-
-local modalIcon = Instance.new("ImageLabel")
-modalIcon.Size = UDim2.fromOffset(22,22)
-modalIcon.Position = UDim2.fromOffset(8,5)
-modalIcon.BackgroundTransparency = 1
-modalIcon.ScaleType = Enum.ScaleType.Fit
-modalIcon.ZIndex = 102
-modalIcon.Parent = modalHeader
-
-local modalTitle = Instance.new("TextLabel")
-modalTitle.Size = UDim2.new(1,-72,1,0)
-modalTitle.Position = UDim2.fromOffset(34,0)
-modalTitle.BackgroundTransparency = 1
-modalTitle.Text = ""
-modalTitle.TextColor3 = Color3.fromRGB(245,245,250)
-modalTitle.Font = Enum.Font.GothamBold
-modalTitle.TextSize = 10
-modalTitle.TextXAlignment = Enum.TextXAlignment.Left
-modalTitle.TextTruncate = Enum.TextTruncate.AtEnd
-modalTitle.ZIndex = 102
-modalTitle.Parent = modalHeader
-
-local modalClose = Instance.new("TextButton")
-modalClose.Size = UDim2.fromOffset(20,20)
-modalClose.Position = UDim2.new(1,-26,6,0)
-modalClose.BackgroundColor3 = Color3.fromRGB(160,60,60)
-modalClose.BorderSizePixel = 0
-modalClose.Text = "X"
-modalClose.TextColor3 = Color3.new(1,1,1)
-modalClose.Font = Enum.Font.GothamBold
-modalClose.TextSize = 9
-modalClose.ZIndex = 105
-modalClose.Active = true
-modalClose.Parent = modalHeader
-local mcc = Instance.new("UICorner"); mcc.CornerRadius = UDim.new(0,5); mcc.Parent = modalClose
-
-local modalTokenLbl = Instance.new("TextLabel")
-modalTokenLbl.Size = UDim2.fromOffset(80,14)
-modalTokenLbl.Position = UDim2.fromOffset(12,40)
-modalTokenLbl.BackgroundTransparency = 1
-modalTokenLbl.Text = "Token tối đa:"
-modalTokenLbl.TextColor3 = Color3.fromRGB(200,200,210)
-modalTokenLbl.Font = Enum.Font.Gotham
-modalTokenLbl.TextSize = 8
-modalTokenLbl.TextXAlignment = Enum.TextXAlignment.Left
-modalTokenLbl.ZIndex = 101
-modalTokenLbl.Parent = tokenModal
-
-local modalQtyLbl = Instance.new("TextLabel")
-modalQtyLbl.Size = UDim2.fromOffset(60,14)
-modalQtyLbl.Position = UDim2.fromOffset(168,40)
-modalQtyLbl.BackgroundTransparency = 1
-modalQtyLbl.Text = "Số lượng:"
-modalQtyLbl.TextColor3 = Color3.fromRGB(200,200,210)
-modalQtyLbl.Font = Enum.Font.Gotham
-modalQtyLbl.TextSize = 8
-modalQtyLbl.TextXAlignment = Enum.TextXAlignment.Left
-modalQtyLbl.ZIndex = 101
-modalQtyLbl.Parent = tokenModal
-
-local modalCoin = Instance.new("ImageLabel")
-modalCoin.Size = UDim2.fromOffset(18,18)
-modalCoin.Position = UDim2.fromOffset(12,62)
-modalCoin.BackgroundColor3 = Color3.fromRGB(10,10,14)
-modalCoin.BorderSizePixel = 0
-modalCoin.ScaleType = Enum.ScaleType.Fit
-modalCoin.ZIndex = 101
-modalCoin.Parent = tokenModal
-local modalCoinPad = Instance.new("UIPadding")
-modalCoinPad.PaddingTop = UDim.new(0,2)
-modalCoinPad.PaddingBottom = UDim.new(0,2)
-modalCoinPad.PaddingLeft = UDim.new(0,2)
-modalCoinPad.PaddingRight = UDim.new(0,2)
-modalCoinPad.Parent = modalCoin
-
-local modalTokenInput = Instance.new("TextBox")
-modalTokenInput.Size = UDim2.fromOffset(126,26)
-modalTokenInput.Position = UDim2.fromOffset(34,58)
-modalTokenInput.BackgroundColor3 = Color3.fromRGB(10,10,14)
-modalTokenInput.BorderSizePixel = 0
-modalTokenInput.Text = "50000"
-modalTokenInput.TextColor3 = Color3.fromRGB(240,240,245)
-modalTokenInput.Font = Enum.Font.Gotham
-modalTokenInput.TextSize = 10
-modalTokenInput.ZIndex = 101
-modalTokenInput.Parent = tokenModal
-local mtic = Instance.new("UICorner"); mtic.CornerRadius = UDim.new(0,5); mtic.Parent = modalTokenInput
-
-local modalQtyInput = Instance.new("TextBox")
-modalQtyInput.Size = UDim2.fromOffset(74,26)
-modalQtyInput.Position = UDim2.fromOffset(168,58)
-modalQtyInput.BackgroundColor3 = Color3.fromRGB(10,10,14)
-modalQtyInput.BorderSizePixel = 0
-modalQtyInput.Text = "1"
-modalQtyInput.TextColor3 = Color3.fromRGB(240,240,245)
-modalQtyInput.Font = Enum.Font.Gotham
-modalQtyInput.TextSize = 10
-modalQtyInput.ZIndex = 101
-modalQtyInput.Parent = tokenModal
-local mqic = Instance.new("UICorner"); mqic.CornerRadius = UDim.new(0,5); mqic.Parent = modalQtyInput
-
-local modalOk = Instance.new("TextButton")
-modalOk.Size = UDim2.fromOffset(80,26)
-modalOk.Position = UDim2.new(0.5,-40,1,-38)
-modalOk.BackgroundColor3 = Color3.fromRGB(60,160,90)
-modalOk.BorderSizePixel = 0
-modalOk.Text = "OK"
-modalOk.TextColor3 = Color3.new(1,1,1)
-modalOk.Font = Enum.Font.GothamBold
-modalOk.TextSize = 10
-modalOk.ZIndex = 102
-modalOk.Parent = tokenModal
-local moc = Instance.new("UICorner"); moc.CornerRadius = UDim.new(0,5); moc.Parent = modalOk
-
-local modalMode = "new"
-local modalEditIndex = nil
-local modalCurrentItem = nil
-
-local function openTokenModal(item, mode, editIdx)
-    modalCurrentItem = item
-    modalMode = mode or "new"
-    modalEditIndex = editIdx
-    modalIcon.Image = item.icon or ""
-    modalTitle.Text = item.name
-    pcall(function() modalCoin.Image = tokenIcon.Image end)
-    if modalMode == "edit" and editIdx and selectedTargets[editIdx] then
-        modalTokenInput.Text = tostring(selectedTargets[editIdx].max)
-        modalQtyInput.Text = tostring(selectedTargets[editIdx].qty or 1)
-    else
-        modalTokenInput.Text = "50000"
-        modalQtyInput.Text = "1"
-    end
-    tokenModal.Visible = true
-    tokenModal.ZIndex = 100
-end
-
-local function closeTokenModal()
-    tokenModal.Visible = false
-    modalCurrentItem = nil
-    modalMode = "new"
-    modalEditIndex = nil
-end
-
-modalClose.MouseButton1Click:Connect(closeTokenModal)
-
-modalOk.MouseButton1Click:Connect(function()
-    if not modalCurrentItem then return end
-    local val = tonumber(modalTokenInput.Text) or 50000
-    local qty = math.max(1, math.floor(tonumber(modalQtyInput.Text) or 1))
-    if modalMode == "edit" and modalEditIndex and selectedTargets[modalEditIndex] then
-        selectedTargets[modalEditIndex].max = val
-        selectedTargets[modalEditIndex].qty = qty
-        if (selectedTargets[modalEditIndex].bought or 0) > qty then
-            selectedTargets[modalEditIndex].bought = qty
-        end
-    else
-        local found = false
-        for _, t in ipairs(selectedTargets) do
-            if t.name == modalCurrentItem.name and t.itemType == modalCurrentItem.itemType then
-                t.max = val
-                t.qty = qty
-                found = true
-                break
-            end
-        end
-        if not found then
-            table.insert(selectedTargets, {
-                name = modalCurrentItem.name,
-                icon = modalCurrentItem.icon or "",
-                key = modalCurrentItem.key or "",
-                rarity = modalCurrentItem.rarity or "Basic",
-                itemType = modalCurrentItem.itemType or "?",
-                category = modalCurrentItem.category or "",
-                max = val,
-                qty = qty,
-                bought = 0
-            })
-        end
-    end
-    renderSelectedItems()
-    closeTokenModal()
-end)
-
-renderSelectedItems = function()
-    for _, c in ipairs(itemScroll:GetChildren()) do
-        if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
-    end
-    if #selectedTargets == 0 then
-        local empty = Instance.new("TextLabel")
-        empty.Size = UDim2.new(1,-8,0,26)
-        empty.BackgroundTransparency = 1
-        empty.Text = "Chưa có item nào được chọn"
-        empty.TextColor3 = Color3.fromRGB(160,160,170)
-        empty.Font = Enum.Font.Gotham
-        empty.TextSize = 9
-        empty.Parent = itemScroll
-        return
-    end
-    for idx, entry in ipairs(selectedTargets) do
-        local rarity = entry.rarity or "Basic"
-        local bought = entry.bought or 0
-        local qty = entry.qty or 1
-        local done = bought >= qty
-        local row = Instance.new("Frame")
-        row.Size = UDim2.new(1,-4,0,44)
-        row.BackgroundColor3 = RARITY_BG[rarity] or Color3.fromRGB(42,42,50)
-        row.BorderSizePixel = 0
-        row.ClipsDescendants = false
-        row.LayoutOrder = idx
-        row.Parent = itemScroll
-        local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(0,8); rc.Parent = row
-        local rs = Instance.new("UIStroke"); rs.Color = done and Color3.fromRGB(80,220,130) or (RARITY_BORDER[rarity] or Color3.fromRGB(75,75,85)); rs.Thickness = (rarity == "Secret" or rarity == "Legend" or done) and 2 or 1.2; rs.Parent = row
-
-        local icoHolder = Instance.new("Frame")
-        icoHolder.Size = UDim2.fromOffset(28,28)
-        icoHolder.Position = UDim2.fromOffset(6,8)
-        icoHolder.BackgroundColor3 = Color3.fromRGB(16,16,20)
-        icoHolder.BorderSizePixel = 0
-        icoHolder.ClipsDescendants = true
-        icoHolder.ZIndex = 2
-        icoHolder.Parent = row
-        local ihc = Instance.new("UICorner"); ihc.CornerRadius = UDim.new(0,6); ihc.Parent = icoHolder
-        local ihs = Instance.new("UIStroke"); ihs.Color = RARITY_BORDER[rarity] or Color3.fromRGB(90,100,110); ihs.Thickness = 1; ihs.Parent = icoHolder
-
-        local icoBg = Instance.new("ImageLabel")
-        icoBg.Size = UDim2.fromScale(1,1)
-        icoBg.BackgroundTransparency = 1
-        icoBg.Image = RARITY_BG_IMAGE[rarity] or ""
-        icoBg.ImageTransparency = RARITY_BG_IMAGE[rarity] and 0 or 1
-        icoBg.ScaleType = Enum.ScaleType.Crop
-        icoBg.ZIndex = 1
-        icoBg.Parent = icoHolder
-
-        local ico = Instance.new("ImageLabel")
-        ico.Size = UDim2.fromOffset(20,20)
-        ico.Position = UDim2.new(0.5,-10,0.5,-10)
-        ico.BackgroundTransparency = 1
-        ico.Image = entry.icon or ""
-        ico.ScaleType = Enum.ScaleType.Fit
-        ico.ZIndex = 2
-        ico.Parent = icoHolder
-
-        local txt = Instance.new("TextLabel")
-        txt.Size = UDim2.new(1,-104,0,28)
-        txt.Position = UDim2.fromOffset(40,3)
-        txt.BackgroundTransparency = 1
-        txt.Text = string.format("%s | %s Tokens\nSL: %d/%d", entry.name, tostring(entry.max), bought, qty)
-        txt.TextColor3 = Color3.fromRGB(245,245,250)
-        txt.Font = Enum.Font.GothamBold
-        txt.TextSize = 8
-        txt.TextWrapped = true
-        txt.TextXAlignment = Enum.TextXAlignment.Left
-        txt.ZIndex = 2
-        txt.Parent = row
-
-        local editBtn = Instance.new("TextButton")
-        editBtn.Size = UDim2.fromOffset(28,22)
-        editBtn.Position = UDim2.new(1,-62,0,11)
-        editBtn.BackgroundColor3 = Color3.fromRGB(60,90,150)
-        editBtn.BorderSizePixel = 0
-        editBtn.Text = "Sửa"
-        editBtn.TextColor3 = Color3.new(1,1,1)
-        editBtn.Font = Enum.Font.GothamBold
-        editBtn.TextSize = 7
-        editBtn.ZIndex = 5
-        editBtn.Parent = row
-        local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0,5); ec.Parent = editBtn
-
-        local delBtn = Instance.new("TextButton")
-        delBtn.Size = UDim2.fromOffset(28,22)
-        delBtn.Position = UDim2.new(1,-32,0,11)
-        delBtn.BackgroundColor3 = Color3.fromRGB(160,55,55)
-        delBtn.BorderSizePixel = 0
-        delBtn.Text = "Xóa"
-        delBtn.TextColor3 = Color3.new(1,1,1)
-        delBtn.Font = Enum.Font.GothamBold
-        delBtn.TextSize = 7
-        delBtn.ZIndex = 5
-        delBtn.Parent = row
-        local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(0,5); dc.Parent = delBtn
-
-        if done then
-            local overlay = Instance.new("Frame")
-            overlay.Size = UDim2.fromScale(1,1)
-            overlay.BackgroundColor3 = Color3.fromRGB(40,180,90)
-            overlay.BackgroundTransparency = 0.55
-            overlay.BorderSizePixel = 0
-            overlay.ZIndex = 3
-            overlay.Parent = row
-            local ovc = Instance.new("UICorner"); ovc.CornerRadius = UDim.new(0,8); ovc.Parent = overlay
-
-            local tick = Instance.new("TextLabel")
-            tick.Size = UDim2.fromOffset(26,26)
-            tick.Position = UDim2.new(1,-96,0,9)
-            tick.BackgroundTransparency = 1
-            tick.Text = "✓"
-            tick.TextColor3 = Color3.fromRGB(120,255,160)
-            tick.Font = Enum.Font.GothamBold
-            tick.TextSize = 16
-            tick.ZIndex = 6
-            tick.Parent = row
-        end
-
-        editBtn.MouseButton1Click:Connect(function()
-            openTokenModal(entry, "edit", idx)
-        end)
-
-        delBtn.MouseButton1Click:Connect(function()
-            table.remove(selectedTargets, idx)
-            renderSelectedItems()
-        end)
-    end
-end
-
-local picker = Instance.new("Frame")
-picker.Name = "PickerFrame"
-local PICK_W = math.clamp(viewport.X - 30, 290, 390)
-local PICK_H = math.clamp(viewport.Y - 40, 190, 260)
-picker.Size = UDim2.fromOffset(PICK_W, PICK_H)
-picker.Position = UDim2.new(0.5,-PICK_W/2,0.5,-PICK_H/2)
-picker.BackgroundColor3 = Color3.fromRGB(16,16,20)
-picker.BorderSizePixel = 0
-picker.Active = true
-picker.Visible = false
-picker.ZIndex = 50
-picker.Parent = screen
-local pkc = Instance.new("UICorner"); pkc.CornerRadius = UDim.new(0,12); pkc.Parent = picker
-local pks = Instance.new("UIStroke"); pks.Color = Color3.fromRGB(90,90,100); pks.Thickness = 1; pks.Parent = picker
-
-local pHeader = Instance.new("Frame")
-pHeader.Size = UDim2.new(1,0,0,28)
-pHeader.BackgroundColor3 = Color3.fromRGB(28,28,34)
-pHeader.BorderSizePixel = 0
-pHeader.Active = true
-pHeader.ZIndex = 51
-pHeader.Parent = picker
-local phc = Instance.new("UICorner"); phc.CornerRadius = UDim.new(0,12); phc.Parent = pHeader
-
-local pTitle = Instance.new("TextLabel")
-pTitle.Size = UDim2.new(1,-40,1,0)
-pTitle.Position = UDim2.fromOffset(10,0)
-pTitle.BackgroundTransparency = 1
-pTitle.Text = "CHỌN ITEM"
-pTitle.TextColor3 = Color3.fromRGB(212,175,55)
-pTitle.Font = Enum.Font.GothamBold
-pTitle.TextSize = 11
-pTitle.TextXAlignment = Enum.TextXAlignment.Left
-pTitle.ZIndex = 52
-pTitle.Parent = pHeader
-
-local pClose = Instance.new("TextButton")
-pClose.Size = UDim2.fromOffset(20,20)
-pClose.Position = UDim2.new(1,-24,0,4)
-pClose.BackgroundColor3 = Color3.fromRGB(160,60,60)
-pClose.BorderSizePixel = 0
-pClose.Text = "X"
-pClose.TextColor3 = Color3.new(1,1,1)
-pClose.Font = Enum.Font.GothamBold
-pClose.TextSize = 9
-pClose.ZIndex = 52
-pClose.Parent = pHeader
-local pcc = Instance.new("UICorner"); pcc.CornerRadius = UDim.new(0,5); pcc.Parent = pClose
-
-local pTabs = Instance.new("Frame")
-pTabs.Size = UDim2.new(1,-10,0,22)
-pTabs.Position = UDim2.fromOffset(5,31)
-pTabs.BackgroundTransparency = 1
-pTabs.ZIndex = 51
-pTabs.Parent = picker
-
-local function makePTab(text, x, w)
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.fromOffset(w,20)
-    b.Position = UDim2.fromOffset(x,1)
-    b.BackgroundColor3 = Color3.fromRGB(65,65,75)
-    b.BorderSizePixel = 0
-    b.Text = text
-    b.TextColor3 = Color3.new(1,1,1)
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 8
-    b.ZIndex = 52
-    b.Parent = pTabs
-    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,4); c.Parent = b
-    return b
-end
-
-local pTabW = math.floor((PICK_W - 10 - 12) / 4)
-local pTabWeapons = makePTab("WEAPONS",0,pTabW)
-local pTabSkins = makePTab("SKINS",pTabW+4,pTabW)
-local pTabStyles = makePTab("STYLES",(pTabW+4)*2,pTabW)
-local pTabFinishers = makePTab("FINISHERS",(pTabW+4)*3,pTabW)
-
-local pSearch = Instance.new("TextBox")
-pSearch.Size = UDim2.new(1,-10,0,20)
-pSearch.Position = UDim2.fromOffset(5,56)
-pSearch.BackgroundColor3 = Color3.fromRGB(10,10,14)
-pSearch.BorderSizePixel = 0
-pSearch.PlaceholderText = "Tìm item..."
-pSearch.Text = ""
-pSearch.TextColor3 = Color3.fromRGB(230,230,235)
-pSearch.Font = Enum.Font.Gotham
-pSearch.TextSize = 9
-pSearch.ZIndex = 51
-pSearch.Parent = picker
-local psc = Instance.new("UICorner"); psc.CornerRadius = UDim.new(0,4); psc.Parent = pSearch
-
-local pList = Instance.new("ScrollingFrame")
-pList.Size = UDim2.new(1,-10,1,-80)
-pList.Position = UDim2.fromOffset(5,79)
-pList.BackgroundColor3 = Color3.fromRGB(10,10,14)
-pList.BorderSizePixel = 0
-pList.ScrollBarThickness = 4
-pList.ScrollBarImageColor3 = Color3.fromRGB(200,165,60)
-pList.CanvasSize = UDim2.new(0,0,0,0)
-pList.AutomaticCanvasSize = Enum.AutomaticSize.None
-pList.Active = true
-pList.ScrollingEnabled = true
-pList.ClipsDescendants = true
-pList.ZIndex = 51
-pList.Parent = picker
-local plc = Instance.new("UICorner"); plc.CornerRadius = UDim.new(0,6); plc.Parent = pList
-
-local COLS = 2
-local PAD_X = 6
-local PAD_Y = 6
-local CELL_H = 56
-local CELL_W = 180
-local ROW_H = CELL_H + PAD_Y
-local BUFFER = 2
-
-local currentPTab = "Weapons"
-local filtered = {}
-local activeCells = {}
-local cellPool = {}
-
-local function getListForTab(cat)
-    if cat == "Weapons" then return ALL.Weapons or {} end
-    if cat == "Skins" then return SKINS_REST end
-    if cat == "Styles" then return STYLES end
-    if cat == "Finishers" then return ALL.Finishers or {} end
-    return {}
-end
-
-local function updateGridMetrics()
-    local width = pList.AbsoluteSize.X
-    if width <= 0 then width = PICK_W - 10 end
-    COLS = width >= 280 and 2 or 1
-    CELL_W = math.max(130, math.floor((width - PAD_X*(COLS+1))/COLS))
-    ROW_H = CELL_H + PAD_Y
-end
-
-local function acquireCell()
-    local cell = table.remove(cellPool)
-    if cell then
-        cell.Visible = true
-        cell.Size = UDim2.fromOffset(CELL_W, CELL_H)
-        return cell
-    end
-    cell = Instance.new("Frame")
-    cell.Size = UDim2.fromOffset(CELL_W, CELL_H)
-    cell.BackgroundColor3 = Color3.fromRGB(24,24,30)
-    cell.BorderSizePixel = 0
-    cell.ClipsDescendants = false
-    cell.ZIndex = 52
-    cell.Parent = pList
-
-    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,6); c.Parent = cell
-    local stroke = Instance.new("UIStroke"); stroke.Name = "Stroke"; stroke.Thickness = 1.5; stroke.Transparency = 0; stroke.Color = Color3.fromRGB(90,100,110); stroke.Parent = cell
-
-    local holder = Instance.new("Frame")
-    holder.Name = "IconHolder"
-    holder.Size = UDim2.fromOffset(36,36)
-    holder.Position = UDim2.fromOffset(5,10)
-    holder.BackgroundColor3 = Color3.fromRGB(14,14,18)
-    holder.BorderSizePixel = 0
-    holder.ClipsDescendants = true
-    holder.ZIndex = 2
-    holder.Parent = cell
-    local ihc = Instance.new("UICorner"); ihc.CornerRadius = UDim.new(0,5); ihc.Parent = holder
-
-    local bg = Instance.new("ImageLabel")
-    bg.Name = "BgImage"
-    bg.Size = UDim2.fromScale(1,1)
-    bg.BackgroundTransparency = 1
-    bg.ScaleType = Enum.ScaleType.Crop
-    bg.ZIndex = 1
-    bg.Parent = holder
-
-    local icon = Instance.new("ImageLabel")
-    icon.Name = "ItemIcon"
-    icon.Size = UDim2.fromOffset(28,28)
-    icon.Position = UDim2.new(0.5,-14,0.5,-14)
-    icon.BackgroundTransparency = 1
-    icon.ScaleType = Enum.ScaleType.Fit
-    icon.ZIndex = 2
-    icon.Parent = holder
-
-    local nm = Instance.new("TextLabel")
-    nm.Name = "ItemName"
-    nm.Size = UDim2.new(1,-48,0,16)
-    nm.Position = UDim2.fromOffset(44,2)
-    nm.BackgroundTransparency = 1
-    nm.Text = ""
-    nm.TextColor3 = Color3.fromRGB(245,245,250)
-    nm.Font = Enum.Font.GothamBold
-    nm.TextSize = 8
-    nm.TextWrapped = true
-    nm.TextXAlignment = Enum.TextXAlignment.Left
-    nm.ZIndex = 3
-    nm.Parent = cell
-
-    local tp = Instance.new("TextLabel")
-    tp.Name = "ItemType"
-    tp.Size = UDim2.new(1,-48,0,10)
-    tp.Position = UDim2.fromOffset(44,18)
-    tp.BackgroundTransparency = 1
-    tp.Text = ""
-    tp.TextColor3 = Color3.fromRGB(180,180,190)
-    tp.Font = Enum.Font.Code
-    tp.TextSize = 7
-    tp.TextXAlignment = Enum.TextXAlignment.Left
-    tp.ZIndex = 3
-    tp.Parent = cell
-
-    local rr = Instance.new("TextLabel")
-    rr.Name = "ItemRarity"
-    rr.Size = UDim2.new(1,-48,0,10)
-    rr.Position = UDim2.fromOffset(44,29)
-    rr.BackgroundTransparency = 1
-    rr.Text = ""
-    rr.TextColor3 = Color3.fromRGB(180,180,190)
-    rr.Font = Enum.Font.Code
-    rr.TextSize = 7
-    rr.TextXAlignment = Enum.TextXAlignment.Left
-    rr.ZIndex = 3
-    rr.Parent = cell
-
-    local rap = Instance.new("TextLabel")
-    rap.Name = "ItemRAP"
-    rap.Size = UDim2.new(1,-48,0,10)
-    rap.Position = UDim2.fromOffset(44,40)
-    rap.BackgroundTransparency = 1
-    rap.Text = "RAP: N/A"
-    rap.TextColor3 = Color3.fromRGB(255,220,120)
-    rap.Font = Enum.Font.Code
-    rap.TextSize = 7
-    rap.TextXAlignment = Enum.TextXAlignment.Left
-    rap.ZIndex = 3
-    rap.Parent = cell
-
-    local clickBtn = Instance.new("TextButton")
-    clickBtn.Name = "ClickOverlay"
-    clickBtn.Size = UDim2.fromScale(1,1)
-    clickBtn.BackgroundTransparency = 1
-    clickBtn.Text = ""
-    clickBtn.AutoButtonColor = false
-    clickBtn.ZIndex = 10
-    clickBtn.Parent = cell
-
-    clickBtn.MouseButton1Click:Connect(function()
-        local idx = cell:GetAttribute("Index")
-        local data = filtered[idx]
-        if not data then return end
-        local dInfo = data.Info or {}
-        local dName = tostring(dInfo.DisplayName or dInfo.Name or data.Key or "?")
-        local dIcon = tostring(dInfo.Icon or dInfo.Image or "")
-        local dRarity = tostring(dInfo.Rarity or "Basic")
-        local dKey = tostring(data.Key or "")
-        local dType = tostring(data.Type or "?")
-        openTokenModal({
-            name = dName,
-            icon = dIcon,
-            rarity = dRarity,
-            key = dKey,
-            itemType = dType,
-            category = currentPTab
-        }, "new", nil)
-    end)
-
-    return cell
-end
-
-local function releaseCell(cell)
-    cell.Visible = false
-    table.insert(cellPool, cell)
-end
-
-local function applyCell(cell, entry, index, ownedMap)
-    local info = entry.Info or {}
-    local key = tostring(entry.Key or "?")
-    local name = tostring(info.DisplayName or info.Name or key)
-    local icon = tostring(info.Icon or info.Image or "")
-    local rarity = tostring(info.Rarity or "Basic")
-    local typ = tostring(entry.Type or "?")
-    local rap = getRAP(entry, ownedMap)
-
-    cell.Size = UDim2.fromOffset(CELL_W, CELL_H)
-    cell:SetAttribute("Index", index)
-    cell:SetAttribute("ItemKey", key)
-    cell.BackgroundColor3 = RARITY_BG[rarity] or Color3.fromRGB(24,24,30)
-
-    local stroke = cell:FindFirstChild("Stroke")
-    if stroke then
-        stroke.Color = RARITY_BORDER[rarity] or Color3.fromRGB(90,100,110)
-        stroke.Thickness = rarity == "Secret" and 2 or 1.5
-        stroke.Transparency = 0
-    end
-
-    local holder = cell:FindFirstChild("IconHolder")
-    if holder then
-        local bg = holder:FindFirstChild("BgImage")
-        local itemIcon = holder:FindFirstChild("ItemIcon")
-        if bg then
-            bg.Image = RARITY_BG_IMAGE[rarity] or ""
-            bg.ImageTransparency = RARITY_BG_IMAGE[rarity] and 0 or 1
-        end
-        if itemIcon then
-            itemIcon.Image = icon
-        end
-    end
-
-    local nameLbl = cell:FindFirstChild("ItemName")
-    local rapLbl = cell:FindFirstChild("ItemRAP")
-    local typeLbl = cell:FindFirstChild("ItemType")
-    local rarityLbl = cell:FindFirstChild("ItemRarity")
-
-    if nameLbl then nameLbl.Text = name end
-    if rapLbl then rapLbl.Text = rap and ("RAP: "..tostring(rap)) or "RAP: N/A" end
-    if typeLbl then
-        typeLbl.Text = typ
-        typeLbl.TextColor3 = TYPE_COLORS[typ] or Color3.fromRGB(180,180,190)
-    end
-    if rarityLbl then
-        rarityLbl.Text = rarity
-        rarityLbl.TextColor3 = RARITY_BORDER[rarity] or Color3.fromRGB(180,180,190)
-    end
-end
-
-local viewportQueued = false
-local function updateViewport()
-    if not pList.Parent then return end
-    updateGridMetrics()
-    local total = #filtered
-    local rows = math.ceil(total / COLS)
-    local contentH = rows * ROW_H + PAD_Y
-    pList.CanvasSize = UDim2.new(0,0,0,contentH)
-
-    local top = pList.CanvasPosition.Y
-    local viewH = pList.AbsoluteSize.Y
-    local firstRow = math.max(0, math.floor(top / ROW_H) - BUFFER)
-    local lastRow = math.min(rows - 1, math.floor((top + viewH) / ROW_H) + BUFFER)
-    local firstIdx = firstRow * COLS + 1
-    local lastIdx = math.min(total, (lastRow + 1) * COLS)
-
-    local kept = {}
-    local indexMap = {}
-    for _, cell in ipairs(activeCells) do
-        local idx = cell:GetAttribute("Index")
-        if idx and idx >= firstIdx and idx <= lastIdx then
-            table.insert(kept, cell)
-            indexMap[idx] = cell
-        else
-            releaseCell(cell)
-            cell:SetAttribute("Index", nil)
-            cell:SetAttribute("ItemKey", nil)
-        end
-    end
-    activeCells = kept
-
-    local ownedMap = getOwnedMap(currentPTab)
-    for idx = firstIdx, lastIdx do
-        local entry = filtered[idx]
-        if entry and not indexMap[idx] then
-            local cell = acquireCell()
-            local row = math.floor((idx - 1) / COLS)
-            local col = (idx - 1) % COLS
-            cell.Position = UDim2.fromOffset(PAD_X + col * (CELL_W + PAD_X), PAD_Y + row * ROW_H)
-            applyCell(cell, entry, idx, ownedMap)
-            table.insert(activeCells, cell)
-            indexMap[idx] = cell
-        end
-    end
-end
-
-local function requestViewport()
-    if viewportQueued then return end
-    viewportQueued = true
-    task.defer(function()
-        viewportQueued = false
-        if screen.Parent and picker.Visible then
-            updateViewport()
-        end
-    end)
-end
-
-local function renderPickerList()
-    for _, cell in ipairs(activeCells) do
-        releaseCell(cell)
-        cell:SetAttribute("Index", nil)
-        cell:SetAttribute("ItemKey", nil)
-    end
-    activeCells = {}
-    pList.CanvasPosition = Vector2.zero
-
-    local list = getListForTab(currentPTab)
-    local q = pSearch.Text:lower()
-    filtered = {}
-    for _, entry in ipairs(list) do
-        local info = entry.Info or {}
-        local key = tostring(entry.Key or "?")
-        local name = tostring(info.DisplayName or info.Name or key)
-        local typ = tostring(entry.Type or "?")
-        local rarity = tostring(info.Rarity or "?")
-        if q == "" or name:lower():find(q,1,true) or key:lower():find(q,1,true) or typ:lower():find(q,1,true) or rarity:lower():find(q,1,true) then
-            table.insert(filtered, entry)
-        end
-    end
-
-    task.defer(function()
-        if screen.Parent and picker.Visible then
-            updateViewport()
-        end
-    end)
-end
-
-local function setPTab(cat, btn)
-    currentPTab = cat
-    pTabWeapons.BackgroundColor3 = Color3.fromRGB(65,65,75)
-    pTabSkins.BackgroundColor3 = Color3.fromRGB(65,65,75)
-    pTabStyles.BackgroundColor3 = Color3.fromRGB(65,65,75)
-    pTabFinishers.BackgroundColor3 = Color3.fromRGB(65,65,75)
-    btn.BackgroundColor3 = Color3.fromRGB(200,160,40)
-    renderPickerList()
-end
-
-pTabWeapons.MouseButton1Click:Connect(function() setPTab("Weapons", pTabWeapons) end)
-pTabSkins.MouseButton1Click:Connect(function() setPTab("Skins", pTabSkins) end)
-pTabStyles.MouseButton1Click:Connect(function() setPTab("Styles", pTabStyles) end)
-pTabFinishers.MouseButton1Click:Connect(function() setPTab("Finishers", pTabFinishers) end)
-pSearch:GetPropertyChangedSignal("Text"):Connect(renderPickerList)
-
-pList:GetPropertyChangedSignal("CanvasPosition"):Connect(requestViewport)
-pList:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestViewport)
-
-openPickerBtn.MouseButton1Click:Connect(function()
-    picker.Visible = not picker.Visible
-    if picker.Visible then
-        setPTab(currentPTab, pTabWeapons)
-    end
-end)
-
-pClose.MouseButton1Click:Connect(function()
-    picker.Visible = false
-end)
-
-local dragging, dragStart, startPos, dragInput
-local function bindDrag(handle)
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = frame.Position
-            dragInput = input
-            savedMainPos = frame.Position
-        end
-    end)
-end
-bindDrag(topBar)
-bindDrag(leftTitle)
-bindDrag(rightTitle)
-
-UserInputService.InputChanged:Connect(function(input)
-    if dragging and input == dragInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - dragStart
-        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        savedMainPos = frame.Position
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if dragging and input == dragInput then
-        dragging = false
-        dragInput = nil
-    end
-end)
-
-local pDragging, pDragStart, pStartPos, pDragInput
-pHeader.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        pDragging = true
-        pDragStart = input.Position
-        pStartPos = picker.Position
-        pDragInput = input
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-    if pDragging and input == pDragInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - pDragStart
-        picker.Position = UDim2.new(pStartPos.X.Scale, pStartPos.X.Offset + delta.X, pStartPos.Y.Scale, pStartPos.Y.Offset + delta.Y)
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-    if pDragging and input == pDragInput then
-        pDragging = false
-        pDragInput = nil
-    end
-end)
-
-minBtn.MouseButton1Click:Connect(function()
-    hideMain()
-end)
-
-startBtn.MouseButton1Click:Connect(function()
-    autoRunning = not autoRunning
-    if autoRunning then
-        startBtn.Text = "DỪNG"
-        startBtn.BackgroundColor3 = Color3.fromRGB(200,60,60)
-    else
-        startBtn.Text = "BẮT ĐẦU"
-        startBtn.BackgroundColor3 = Color3.fromRGB(60,160,90)
-    end
-end)
-
-closeBtn.MouseButton1Click:Connect(function()
-    autoRunning = false
-    screen:Destroy()
-    circleScreen:Destroy()
-    local dbg = pg:FindFirstChild("SignDebug")
-    if dbg then dbg:Destroy() end
-end)
-
-local function formatPriceValue(priceNum, priceText)
-    if priceNum then return tostring(priceNum) end
-    local s = tostring(priceText or "?")
-    local cleaned = s:match("([%d,]+)")
-    if cleaned then return cleaned end
-    return s
-end
-
-local function tryMethod2Store(target)
-    if (target.bought or 0) >= (target.qty or 1) then return false end
-    local _, storeItems = scanBothMethods()
-    local wanted = normalize(target.name)
-    local maxP = tonumber(target.max) or 50000
-    local bestStore
-
-    for _, it in ipairs(storeItems) do
-        local exactName = (normalize(it.name) == wanted)
-        local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
-        local catOk = matchesCategory(target.itemType, target.category, it.itemType)
-        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
-            if not bestStore or it.priceNum < bestStore.priceNum then
-                bestStore = it
-            end
-        end
-    end
-
-    if not bestStore then return false end
-    if not bestStore.listingId then
-        addActivity({
-            text = "Store: Thiếu ListingId cho " .. bestStore.name,
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,120,120)
-        })
-        return false
-    end
-    local sellerName = bestStore.seller
-    if not sellerName then
-        addActivity({
-            text = "Store: Thiếu Seller cho " .. bestStore.name,
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,120,120)
-        })
-        return false
-    end
-
-    local sellerPlayer = Players:FindFirstChild(sellerName)
-    if not sellerPlayer then
-        local okId, uid = pcall(function() return Players:GetUserIdFromNameAsync(sellerName) end)
-        if okId and uid then
-            sellerPlayer = Players:GetPlayerByUserId(uid)
-        end
-    end
-
-    if not sellerPlayer then
-        addActivity({
-            text = "Store: Seller offline: " .. tostring(sellerName),
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,120,120)
-        })
-        return false
-    end
-
-    local modules = ReplicatedStorage:FindFirstChild("Modules")
-    local net = modules and modules:FindFirstChild("Net")
-    local remote = net and net:FindFirstChild("RF/Trading/PurchaseSaleListing")
-    if not remote then
-        addActivity({
-            text = "Store: Không có Remote",
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,120,120)
-        })
-        return false
-    end
-
-    local beforeSet = getHistorySnapshotSet()
-
-    local ok, result = pcall(function()
-        return remote:InvokeServer(sellerPlayer, "Store", bestStore.listingId)
-    end)
-
-    if not ok then
-        addActivity({
-            text = "Store Lỗi: " .. tostring(result),
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,120,120)
-        })
-        return false
-    end
-
-    local matchedEntry
-    for i = 1, 20 do
-        task.wait(0.15)
-        local afterEntries = readTradeHistoryDetailedSilent()
-        for _, e in ipairs(afterEntries) do
-            if not beforeSet[e.name] and historyMatchesPurchase(e, bestStore.name, sellerName, bestStore.priceNum) then
-                matchedEntry = e
-                break
-            end
-        end
-        if matchedEntry then break end
-    end
-
-    if not matchedEntry then
-        addActivity({
-            text = string.format("Chưa xác nhận: %s | %s Tokens", bestStore.name, formatPriceValue(bestStore.priceNum, bestStore.price)),
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,160,120)
-        })
-        return false
-    end
-
-    target.bought = (target.bought or 0) + 1
-    local qty = target.qty or 1
-    local spent = matchedEntry.tokenSpent or bestStore.priceNum
-    addActivity({
-        text = string.format("%s | %s Tokens (%s)", bestStore.name, tostring(spent), os.date("%H:%M:%S")),
-        icon = bestStore.icon or target.icon or "",
-        color = Color3.fromRGB(120,220,150)
-    })
-    if target.bought >= qty then
-        addActivity({
-            text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, qty),
-            icon = target.icon or "",
-            color = Color3.fromRGB(120,255,180)
-        })
-    end
-    renderSelectedItems()
-    return true
-end
-
-local function findAcceptButton()
+function H.findAcceptButton()
     for _, g in ipairs(pg:GetChildren()) do
-        if g:IsA("ScreenGui") and g.Name ~= "AutoBuyProject"
-            and g.Name ~= "AutoBuyCircle" and g.Name ~= "SignDebug" then
-            if g.Enabled then
-                for _, c in ipairs(g:GetDescendants()) do
-                    if c:IsA("GuiButton") then
-                        local txt = c:IsA("TextButton") and c.Text or ""
-                        if c.Name == "Accept" or txt:lower():find("accept")
-                            or txt:lower():find("đồng ý") or txt:lower():find("yes")
-                            or txt:lower():find("chấp nhận") then
-                            return c, g
-                        end
+        if g:IsA("ScreenGui") and not table.find({"AutoBuyProject","AutoBuyCircle","SignDebug"}, g.Name) and g.Enabled then
+            for _, c in ipairs(g:GetDescendants()) do
+                if c:IsA("GuiButton") then
+                    local txt = c:IsA("TextButton") and c.Text or ""
+                    if c.Name == "Accept" or txt:lower():find("accept") or txt:lower():find("đồng ý") or txt:lower():find("yes") or txt:lower():find("chấp nhận") then
+                        return c, g
                     end
                 end
             end
@@ -2045,355 +544,930 @@ local function findAcceptButton()
     return nil, nil
 end
 
-local function tryMethod1Sign(target)
-    if (target.bought or 0) >= (target.qty or 1) then return false end
-    local signItems = scanBothMethods()
-    local wanted = normalize(target.name)
-    local maxP = tonumber(target.max) or 50000
-    local bestSign
+-- Hàm dựng giao diện
+function UI.buildMain()
+    local camera = workspace.CurrentCamera
+    local viewport = camera and camera.ViewportSize or Vector2.new(800,600)
+    C.MAIN_W = math.clamp(viewport.X - 40, 320, 430)
+    C.MAIN_H = math.clamp(viewport.Y - 60, 220, 270)
+    C.viewport = viewport
 
-    for _, it in ipairs(signItems) do
-        local exactName = (normalize(it.name) == wanted)
-        local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
-        local catOk = matchesCategory(target.itemType, target.category, it.itemType)
-        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
-            if not bestSign or it.priceNum < bestSign.priceNum then
-                bestSign = it
+    UI.screen = Instance.new("ScreenGui")
+    UI.screen.Name = "AutoBuyProject"
+    UI.screen.ResetOnSpawn = false
+    UI.screen.IgnoreGuiInset = true
+    UI.screen.DisplayOrder = 99999
+    UI.screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    UI.screen.Parent = pg
+
+    UI.circleScreen = Instance.new("ScreenGui")
+    UI.circleScreen.Name = "AutoBuyCircle"
+    UI.circleScreen.ResetOnSpawn = false
+    UI.circleScreen.IgnoreGuiInset = true
+    UI.circleScreen.DisplayOrder = 100000
+    UI.circleScreen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    UI.circleScreen.Parent = pg
+
+    local function new(className, props, parent)
+        local inst = Instance.new(className)
+        for k, v in pairs(props) do inst[k] = v end
+        if parent then inst.Parent = parent end
+        return inst
+    end
+
+    local function corner(parent, radius)
+        return new("UICorner", {CornerRadius = UDim.new(0, radius)}, parent)
+    end
+
+    local function stroke(parent, color, thickness)
+        return new("UIStroke", {Color = color, Thickness = thickness}, parent)
+    end
+
+    local frame = new("Frame", {
+        Name = "MainFrame", Size = UDim2.fromOffset(C.MAIN_W, C.MAIN_H),
+        Position = UDim2.new(0.5, -C.MAIN_W/2, 0.5, -C.MAIN_H/2),
+        BackgroundColor3 = Color3.fromRGB(10,10,12), BorderSizePixel = 0, Active = true, ClipsDescendants = false
+    }, UI.screen)
+    corner(frame, 14); stroke(frame, Color3.fromRGB(65,65,75), 1.2)
+    UI.frame = frame
+
+    local topBar = new("Frame", {
+        Name = "TopBar", Size = UDim2.new(1,-20,0,36), Position = UDim2.fromOffset(10,10),
+        BackgroundColor3 = Color3.fromRGB(26,26,32), BorderSizePixel = 0, Active = true
+    }, frame)
+    corner(topBar, 9); stroke(topBar, Color3.fromRGB(75,75,85), 1)
+
+    local tokenPill = new("Frame", {
+        Name = "TokenPill", Size = UDim2.fromOffset(112,24), Position = UDim2.fromOffset(8,6),
+        BackgroundColor3 = Color3.fromRGB(14,14,18), BorderSizePixel = 0
+    }, topBar)
+    corner(tokenPill, 6); stroke(tokenPill, Color3.fromRGB(65,65,75), 1)
+
+    local tokenRow = new("Frame", {Size = UDim2.new(1,-12,1,0), Position = UDim2.fromOffset(6,0), BackgroundTransparency = 1}, tokenPill)
+    local trl = new("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0,4), SortOrder = Enum.SortOrder.LayoutOrder
+    }, tokenRow)
+
+    UI.tokenLabel = new("TextLabel", {
+        LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0,0,1,0),
+        BackgroundTransparency = 1, Text = "Tokens: ?", TextColor3 = Color3.fromRGB(240,240,245),
+        Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left
+    }, tokenRow)
+
+    UI.tokenIcon = new("ImageLabel", {
+        LayoutOrder = 2, Size = UDim2.fromOffset(15,15), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit
+    }, tokenRow)
+
+    UI.openPickerBtn = new("TextButton", {
+        Size = UDim2.new(1,-196,1,0), Position = UDim2.fromOffset(126,0), BackgroundTransparency = 1,
+        Text = "Danh sách item  v", TextColor3 = Color3.fromRGB(245,245,250), Font = Enum.Font.GothamBold, TextSize = 11
+    }, topBar)
+
+    UI.startBtn = new("TextButton", {
+        Size = UDim2.fromOffset(52,22), Position = UDim2.new(1,-112,0,7),
+        BackgroundColor3 = Color3.fromRGB(60,160,90), BorderSizePixel = 0, Text = "BẮT ĐẦU",
+        TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 7
+    }, topBar)
+    corner(UI.startBtn, 5)
+
+    UI.minBtn = new("TextButton", {
+        Size = UDim2.fromOffset(22,22), Position = UDim2.new(1,-56,0,7),
+        BackgroundColor3 = Color3.fromRGB(90,90,110), BorderSizePixel = 0, Text = "—",
+        TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 11
+    }, topBar)
+    corner(UI.minBtn, 5)
+
+    UI.closeBtn = new("TextButton", {
+        Size = UDim2.fromOffset(22,22), Position = UDim2.new(1,-30,0,7),
+        BackgroundColor3 = Color3.fromRGB(160,60,60), BorderSizePixel = 0, Text = "X",
+        TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 10
+    }, topBar)
+    corner(UI.closeBtn, 5)
+
+    -- Panel trái
+    local leftPanel = new("Frame", {
+        Size = UDim2.new(0.48,-16,1,-64), Position = UDim2.fromOffset(10,52),
+        BackgroundColor3 = Color3.fromRGB(28,28,34), BorderSizePixel = 0
+    }, frame)
+    corner(leftPanel, 10); stroke(leftPanel, Color3.fromRGB(65,65,75), 1)
+
+    local leftTitle = new("TextLabel", {
+        Size = UDim2.new(1,-20,0,22), Position = UDim2.fromOffset(10,6), BackgroundTransparency = 1,
+        Text = "Item", TextColor3 = Color3.fromRGB(245,245,250), Font = Enum.Font.GothamBold, TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left
+    }, leftPanel)
+
+    new("Frame", {Size = UDim2.new(1,-20,0,1), Position = UDim2.fromOffset(10,29), BackgroundColor3 = Color3.fromRGB(70,70,80), BorderSizePixel = 0}, leftPanel)
+
+    UI.itemScroll = new("ScrollingFrame", {
+        Size = UDim2.new(1,-14,1,-38), Position = UDim2.fromOffset(7,34), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(200,165,60),
+        CanvasSize = UDim2.new(0,0,0,0), AutomaticCanvasSize = Enum.AutomaticSize.Y
+    }, leftPanel)
+    new("UIListLayout", {Padding = UDim.new(0,6)}, UI.itemScroll)
+    new("UIPadding", {PaddingLeft = UDim.new(0,2), PaddingRight = UDim.new(0,2), PaddingBottom = UDim.new(0,4)}, UI.itemScroll)
+
+    -- Panel phải
+    local rightPanel = new("Frame", {
+        Size = UDim2.new(0.52,-16,1,-64), Position = UDim2.new(0.48,6,0,52),
+        BackgroundColor3 = Color3.fromRGB(28,28,34), BorderSizePixel = 0
+    }, frame)
+    corner(rightPanel, 10); stroke(rightPanel, Color3.fromRGB(65,65,75), 1)
+
+    local rightTitle = new("TextLabel", {
+        Size = UDim2.new(1,-20,0,22), Position = UDim2.fromOffset(10,6), BackgroundTransparency = 1,
+        Text = "Hoạt động", TextColor3 = Color3.fromRGB(245,245,250), Font = Enum.Font.GothamBold, TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left
+    }, rightPanel)
+
+    new("Frame", {Size = UDim2.new(1,-20,0,1), Position = UDim2.fromOffset(10,29), BackgroundColor3 = Color3.fromRGB(70,70,80), BorderSizePixel = 0}, rightPanel)
+
+    UI.activityScroll = new("ScrollingFrame", {
+        Size = UDim2.new(1,-14,1,-38), Position = UDim2.fromOffset(7,34), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = Color3.fromRGB(200,165,60),
+        CanvasSize = UDim2.new(0,0,0,0), AutomaticCanvasSize = Enum.AutomaticSize.Y
+    }, rightPanel)
+    new("UIListLayout", {Padding = UDim.new(0,4)}, UI.activityScroll)
+    new("UIPadding", {PaddingLeft = UDim.new(0,2), PaddingRight = UDim.new(0,2), PaddingBottom = UDim.new(0,4)}, UI.activityScroll)
+
+    -- Circle minimized button
+    UI.circleGlow = new("Frame", {
+        Size = UDim2.fromOffset(52,52), AnchorPoint = Vector2.new(0.5,0), Position = UDim2.new(0.5,0,0,12),
+        BackgroundColor3 = Color3.fromRGB(212,175,55), BackgroundTransparency = 0.82, BorderSizePixel = 0, Visible = false, ZIndex = 0
+    }, UI.circleScreen)
+    corner(UI.circleGlow, 1000)
+
+    UI.circleBtn = new("TextButton", {
+        Size = UDim2.fromOffset(44,44), AnchorPoint = Vector2.new(0.5,0), Position = UDim2.new(0.5,0,0,16),
+        BackgroundColor3 = Color3.fromRGB(16,16,20), Text = "AB", TextColor3 = Color3.fromRGB(212,175,55),
+        Font = Enum.Font.GothamBold, TextSize = 12, BorderSizePixel = 0, AutoButtonColor = false, Visible = false, ZIndex = 2, ClipsDescendants = true
+    }, UI.circleScreen)
+    corner(UI.circleBtn, 1000); stroke(UI.circleBtn, Color3.fromRGB(212,175,55), 1.5)
+
+    UI.mainScale = new("UIScale", {}, frame)
+    S.savedMainPos = frame.Position
+    S.mainOpen = true
+
+    function H.hideMain()
+        if not S.mainOpen then return end
+        S.mainOpen = false
+        S.savedMainPos = UI.frame.Position
+        UI.circleBtn.Visible = true
+        UI.circleGlow.Visible = true
+        local circleAbs, circleSize = UI.circleBtn.AbsolutePosition, UI.circleBtn.AbsoluteSize
+        local cx, cy = circleAbs.X + circleSize.X/2, circleAbs.Y + circleSize.Y/2
+        local mainW, mainH = UI.frame.AbsoluteSize.X, UI.frame.AbsoluteSize.Y
+        H.tween(UI.frame, 0.3, {Position = UDim2.fromOffset(cx - mainW/2, cy - mainH/2)}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+        H.tween(UI.mainScale, 0.3, {Scale = 0}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+        task.delay(0.32, function() if not S.mainOpen then UI.frame.Visible = false end end)
+    end
+
+    function H.showMain()
+        if S.mainOpen then return end
+        S.mainOpen = true
+        local circleAbs, circleSize = UI.circleBtn.AbsolutePosition, UI.circleBtn.AbsoluteSize
+        local cx, cy = circleAbs.X + circleSize.X/2, circleAbs.Y + circleSize.Y/2
+        local mainW, mainH = UI.frame.AbsoluteSize.X, UI.frame.AbsoluteSize.Y
+        UI.circleBtn.Visible = false
+        UI.circleGlow.Visible = false
+        UI.frame.Position = UDim2.fromOffset(cx - mainW/2, cy - mainH/2)
+        UI.mainScale.Scale = 0
+        UI.frame.Visible = true
+        H.tween(UI.frame, 0.35, {Position = S.savedMainPos}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        H.tween(UI.mainScale, 0.35, {Scale = 1}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    end
+
+    local dragging, dragStart, startPos, dragInput
+    local function bindDrag(handle)
+        handle.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging, dragStart, startPos, dragInput = true, input.Position, frame.Position, input
+                S.savedMainPos = frame.Position
+            end
+        end)
+    end
+    bindDrag(topBar); bindDrag(leftTitle); bindDrag(rightTitle)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input == dragInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+            S.savedMainPos = frame.Position
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if dragging and input == dragInput then dragging = false end
+    end)
+
+    -- Kéo thả circle btn
+    local cDragging, cDragStart, cStartPos, cDragInput, cDidMove = false, nil, nil, nil, false
+    UI.circleBtn.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            cDragging, cDragStart, cStartPos, cDragInput, cDidMove = true, input.Position, UI.circleBtn.Position, input, false
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if not cDragging or input ~= cDragInput then return end
+        local delta = input.Position - cDragStart
+        if delta.Magnitude > 6 then
+            cDidMove = true
+            UI.circleBtn.Position = UDim2.new(cStartPos.X.Scale, cStartPos.X.Offset + delta.X, cStartPos.Y.Scale, cStartPos.Y.Offset + delta.Y)
+            UI.circleGlow.Position = UDim2.new(UI.circleBtn.Position.X.Scale, UI.circleBtn.Position.X.Offset, UI.circleBtn.Position.Y.Scale, UI.circleBtn.Position.Y.Offset - 4)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if not cDragging or input ~= cDragInput then return end
+        cDragging = false
+        if not cDidMove and not S.mainOpen then H.showMain() end
+    end)
+end
+
+function UI.buildModal()
+    local function new(className, props, parent)
+        local inst = Instance.new(className)
+        for k, v in pairs(props) do inst[k] = v end
+        if parent then inst.Parent = parent end
+        return inst
+    end
+    local function corner(parent, radius) return new("UICorner", {CornerRadius = UDim.new(0, radius)}, parent) end
+
+    UI.tokenModal = new("Frame", {
+        Name = "TokenModal", Size = UDim2.fromOffset(270,146), Position = UDim2.new(0.5,-135,0.5,-73),
+        BackgroundColor3 = Color3.fromRGB(20,20,26), BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 100
+    }, UI.screen)
+    corner(UI.tokenModal, 10)
+
+    local header = new("Frame", {Size = UDim2.new(1,0,0,32), BackgroundColor3 = Color3.fromRGB(28,28,34), BorderSizePixel = 0, ZIndex = 101}, UI.tokenModal)
+    corner(header, 10)
+    UI.modalIcon = new("ImageLabel", {Size = UDim2.fromOffset(22,22), Position = UDim2.fromOffset(8,5), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 102}, header)
+    UI.modalTitle = new("TextLabel", {Size = UDim2.new(1,-72,1,0), Position = UDim2.fromOffset(34,0), BackgroundTransparency = 1, Text = "", TextColor3 = Color3.fromRGB(245,245,250), Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 102}, header)
+    UI.modalClose = new("TextButton", {Size = UDim2.fromOffset(20,20), Position = UDim2.new(1,-26,6,0), BackgroundColor3 = Color3.fromRGB(160,60,60), BorderSizePixel = 0, Text = "X", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 105}, header)
+    corner(UI.modalClose, 5)
+
+    new("TextLabel", {Size = UDim2.fromOffset(80,14), Position = UDim2.fromOffset(12,40), BackgroundTransparency = 1, Text = "Token tối đa:", TextColor3 = Color3.fromRGB(200,200,210), Font = Enum.Font.Gotham, TextSize = 8, ZIndex = 101}, UI.tokenModal)
+    new("TextLabel", {Size = UDim2.fromOffset(60,14), Position = UDim2.fromOffset(168,40), BackgroundTransparency = 1, Text = "Số lượng:", TextColor3 = Color3.fromRGB(200,200,210), Font = Enum.Font.Gotham, TextSize = 8, ZIndex = 101}, UI.tokenModal)
+    UI.modalCoin = new("ImageLabel", {Size = UDim2.fromOffset(18,18), Position = UDim2.fromOffset(12,62), BackgroundColor3 = Color3.fromRGB(10,10,14), BorderSizePixel = 0, ScaleType = Enum.ScaleType.Fit, ZIndex = 101}, UI.tokenModal)
+    UI.modalTokenInput = new("TextBox", {Size = UDim2.fromOffset(126,26), Position = UDim2.fromOffset(34,58), BackgroundColor3 = Color3.fromRGB(10,10,14), BorderSizePixel = 0, Text = "50000", TextColor3 = Color3.fromRGB(240,240,245), Font = Enum.Font.Gotham, TextSize = 10, ZIndex = 101}, UI.tokenModal)
+    corner(UI.modalTokenInput, 5)
+    UI.modalQtyInput = new("TextBox", {Size = UDim2.fromOffset(74,26), Position = UDim2.fromOffset(168,58), BackgroundColor3 = Color3.fromRGB(10,10,14), BorderSizePixel = 0, Text = "1", TextColor3 = Color3.fromRGB(240,240,245), Font = Enum.Font.Gotham, TextSize = 10, ZIndex = 101}, UI.tokenModal)
+    corner(UI.modalQtyInput, 5)
+    local okBtn = new("TextButton", {Size = UDim2.fromOffset(80,26), Position = UDim2.new(0.5,-40,1,-38), BackgroundColor3 = Color3.fromRGB(60,160,90), BorderSizePixel = 0, Text = "OK", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 102}, UI.tokenModal)
+    corner(okBtn, 5)
+
+    function H.openTokenModal(item, mode, editIdx)
+        S.modalCurrentItem, S.modalMode, S.modalEditIndex = item, mode or "new", editIdx
+        UI.modalIcon.Image = item.icon or ""
+        UI.modalTitle.Text = item.name
+        pcall(function() UI.modalCoin.Image = UI.tokenIcon.Image end)
+        if S.modalMode == "edit" and editIdx and S.selectedTargets[editIdx] then
+            UI.modalTokenInput.Text = tostring(S.selectedTargets[editIdx].max)
+            UI.modalQtyInput.Text = tostring(S.selectedTargets[editIdx].qty or 1)
+        else
+            UI.modalTokenInput.Text = "50000"
+            UI.modalQtyInput.Text = "1"
+        end
+        UI.tokenModal.Visible = true
+    end
+
+    function H.closeTokenModal()
+        UI.tokenModal.Visible = false
+        S.modalCurrentItem = nil
+    end
+
+    UI.modalClose.MouseButton1Click:Connect(H.closeTokenModal)
+    okBtn.MouseButton1Click:Connect(function()
+        if not S.modalCurrentItem then return end
+        local val = tonumber(UI.modalTokenInput.Text) or 50000
+        local qty = math.max(1, math.floor(tonumber(UI.modalQtyInput.Text) or 1))
+        if S.modalMode == "edit" and S.modalEditIndex and S.selectedTargets[S.modalEditIndex] then
+            S.selectedTargets[S.modalEditIndex].max = val
+            S.selectedTargets[S.modalEditIndex].qty = qty
+        else
+            local found = false
+            for _, t in ipairs(S.selectedTargets) do
+                if t.name == S.modalCurrentItem.name and t.itemType == S.modalCurrentItem.itemType then
+                    t.max, t.qty, found = val, qty, true
+                    break
+                end
+            end
+            if not found then
+                table.insert(S.selectedTargets, {
+                    name = S.modalCurrentItem.name, icon = S.modalCurrentItem.icon or "",
+                    key = S.modalCurrentItem.key or "", rarity = S.modalCurrentItem.rarity or "Basic",
+                    itemType = S.modalCurrentItem.itemType or "?", category = S.modalCurrentItem.category or "",
+                    max = val, qty = qty, bought = 0
+                })
             end
         end
+        H.renderSelectedItems()
+        H.closeTokenModal()
+    end)
+end
+
+function H.renderSelectedItems()
+    if not UI.itemScroll then return end
+    for _, c in ipairs(UI.itemScroll:GetChildren()) do
+        if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
     end
-
-    if not bestSign then return false end
-
-    closeCurrentPopupIfAny()
-
-    local beforeSet = getHistorySnapshotSet()
-
-    fireAllBtn(bestSign.buy)
-
-    local accept
-    local popupGui
-    for i = 1, 30 do
-        task.wait(0.1)
-        accept, popupGui = findAcceptButton()
-        if accept then break end
+    if #S.selectedTargets == 0 then
+        local empty = Instance.new("TextLabel")
+        empty.Size = UDim2.new(1,-8,0,26); empty.BackgroundTransparency = 1
+        empty.Text = "Chưa có item nào được chọn"; empty.TextColor3 = Color3.fromRGB(160,160,170)
+        empty.Font = Enum.Font.Gotham; empty.TextSize = 9; empty.Parent = UI.itemScroll
+        return
     end
+    for idx, entry in ipairs(S.selectedTargets) do
+        local rarity = entry.rarity or "Basic"
+        local bought, qty = entry.bought or 0, entry.qty or 1
+        local done = bought >= qty
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1,-4,0,44); row.BackgroundColor3 = C.RARITY_BG[rarity] or Color3.fromRGB(42,42,50)
+        row.BorderSizePixel = 0; row.LayoutOrder = idx; row.Parent = UI.itemScroll
+        local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(0,8); rc.Parent = row
+        local rs = Instance.new("UIStroke")
+        rs.Color = done and Color3.fromRGB(80,220,130) or (C.RARITY_BORDER[rarity] or Color3.fromRGB(75,75,85))
+        rs.Thickness = (rarity == "Secret" or rarity == "Legend" or done) and 2 or 1.2; rs.Parent = row
 
-    if not accept then
-        addActivity({
-            text = "Sign: Popup không hiện cho " .. bestSign.name,
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,120,120)
-        })
-        return false
+        local txt = Instance.new("TextLabel")
+        txt.Size = UDim2.new(1,-104,0,28); txt.Position = UDim2.fromOffset(40,3); txt.BackgroundTransparency = 1
+        txt.Text = string.format("%s | %s Tokens\nSL: %d/%d", entry.name, tostring(entry.max), bought, qty)
+        txt.TextColor3 = Color3.fromRGB(245,245,250); txt.Font = Enum.Font.GothamBold; txt.TextSize = 8
+        txt.TextWrapped = true; txt.TextXAlignment = Enum.TextXAlignment.Left; txt.Parent = row
+
+        local editBtn = Instance.new("TextButton")
+        editBtn.Size = UDim2.fromOffset(28,22); editBtn.Position = UDim2.new(1,-62,0,11)
+        editBtn.BackgroundColor3 = Color3.fromRGB(60,90,150); editBtn.BorderSizePixel = 0
+        editBtn.Text = "Sửa"; editBtn.TextColor3 = Color3.new(1,1,1); editBtn.Font = Enum.Font.GothamBold; editBtn.TextSize = 7; editBtn.Parent = row
+        local ec = Instance.new("UICorner"); ec.CornerRadius = UDim.new(0,5); ec.Parent = editBtn
+
+        local delBtn = Instance.new("TextButton")
+        delBtn.Size = UDim2.fromOffset(28,22); delBtn.Position = UDim2.new(1,-32,0,11)
+        delBtn.BackgroundColor3 = Color3.fromRGB(160,55,55); delBtn.BorderSizePixel = 0
+        delBtn.Text = "Xóa"; delBtn.TextColor3 = Color3.new(1,1,1); delBtn.Font = Enum.Font.GothamBold; delBtn.TextSize = 7; delBtn.Parent = row
+        local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(0,5); dc.Parent = delBtn
+
+        editBtn.MouseButton1Click:Connect(function() H.openTokenModal(entry, "edit", idx) end)
+        delBtn.MouseButton1Click:Connect(function() table.remove(S.selectedTargets, idx); H.renderSelectedItems() end)
     end
+end
 
-    fireAllBtn(accept)
+function UI.buildPicker()
+    local viewport = C.viewport
+    local PICK_W = math.clamp(viewport.X - 30, 290, 390)
+    local PICK_H = math.clamp(viewport.Y - 40, 190, 260)
+    C.PICK_W, C.PICK_H = PICK_W, PICK_H
+
+    local function new(className, props, parent)
+        local inst = Instance.new(className)
+        for k, v in pairs(props) do inst[k] = v end
+        if parent then inst.Parent = parent end
+        return inst
+    end
+    local function corner(parent, radius) return new("UICorner", {CornerRadius = UDim.new(0, radius)}, parent) end
+
+    local picker = new("Frame", {
+        Name = "PickerFrame", Size = UDim2.fromOffset(PICK_W, PICK_H), Position = UDim2.new(0.5,-PICK_W/2,0.5,-PICK_H/2),
+        BackgroundColor3 = Color3.fromRGB(16,16,20), BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 50
+    }, UI.screen)
+    corner(picker, 12)
+    new("UIStroke", {Color = Color3.fromRGB(90,90,100), Thickness = 1}, picker)
+    UI.picker = picker
+
+    local header = new("Frame", {Size = UDim2.new(1,0,0,28), BackgroundColor3 = Color3.fromRGB(28,28,34), BorderSizePixel = 0, Active = true, ZIndex = 51}, picker)
+    corner(header, 12)
+    new("TextLabel", {Size = UDim2.new(1,-40,1,0), Position = UDim2.fromOffset(10,0), BackgroundTransparency = 1, Text = "CHỌN ITEM", TextColor3 = Color3.fromRGB(212,175,55), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52}, header)
+    local closeP = new("TextButton", {Size = UDim2.fromOffset(20,20), Position = UDim2.new(1,-24,0,4), BackgroundColor3 = Color3.fromRGB(160,60,60), BorderSizePixel = 0, Text = "X", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 52}, header)
+    corner(closeP, 5)
+    closeP.MouseButton1Click:Connect(function() picker.Visible = false end)
+
+    local tabs = new("Frame", {Size = UDim2.new(1,-10,0,22), Position = UDim2.fromOffset(5,31), BackgroundTransparency = 1, ZIndex = 51}, picker)
+    local function makeTab(text, x, w)
+        local b = new("TextButton", {Size = UDim2.fromOffset(w,20), Position = UDim2.fromOffset(x,1), BackgroundColor3 = Color3.fromRGB(65,65,75), BorderSizePixel = 0, Text = text, TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 52}, tabs)
+        corner(b, 4)
+        return b
+    end
+    local tabW = math.floor((PICK_W - 22) / 4)
+    UI.pTabWeapons = makeTab("WEAPONS", 0, tabW)
+    UI.pTabSkins = makeTab("SKINS", tabW+4, tabW)
+    UI.pTabStyles = makeTab("STYLES", (tabW+4)*2, tabW)
+    UI.pTabFinishers = makeTab("FINISHERS", (tabW+4)*3, tabW)
+
+    UI.pSearch = new("TextBox", {Size = UDim2.new(1,-10,0,20), Position = UDim2.fromOffset(5,56), BackgroundColor3 = Color3.fromRGB(10,10,14), BorderSizePixel = 0, PlaceholderText = "Tìm item...", Text = "", TextColor3 = Color3.fromRGB(230,230,235), Font = Enum.Font.Gotham, TextSize = 9, ZIndex = 51}, picker)
+    corner(UI.pSearch, 4)
+
+    UI.pList = new("ScrollingFrame", {
+        Size = UDim2.new(1,-10,1,-80), Position = UDim2.fromOffset(5,79), BackgroundColor3 = Color3.fromRGB(10,10,14),
+        BorderSizePixel = 0, ScrollBarThickness = 4, CanvasSize = UDim2.new(0,0,0,0), AutomaticCanvasSize = Enum.AutomaticSize.None,
+        Active = true, ScrollingEnabled = true, ClipsDescendants = true, ZIndex = 51
+    }, picker)
+    corner(UI.pList, 6)
+
+    C.COLS, C.PAD_X, C.PAD_Y, C.CELL_H, C.CELL_W, C.BUFFER = 2, 6, 6, 56, 180, 2
+    C.ROW_H = C.CELL_H + C.PAD_Y
+
+    -- Sự kiện chọn tab
+    UI.pTabWeapons.MouseButton1Click:Connect(function() H.setPTab("Weapons", UI.pTabWeapons) end)
+    UI.pTabSkins.MouseButton1Click:Connect(function() H.setPTab("Skins", UI.pTabSkins) end)
+    UI.pTabStyles.MouseButton1Click:Connect(function() H.setPTab("Styles", UI.pTabStyles) end)
+    UI.pTabFinishers.MouseButton1Click:Connect(function() H.setPTab("Finishers", UI.pTabFinishers) end)
+    UI.pSearch:GetPropertyChangedSignal("Text"):Connect(H.renderPickerList)
+    UI.pList:GetPropertyChangedSignal("CanvasPosition"):Connect(H.requestViewport)
+    UI.pList:GetPropertyChangedSignal("AbsoluteSize"):Connect(H.requestViewport)
+    UI.openPickerBtn.MouseButton1Click:Connect(function()
+        picker.Visible = not picker.Visible
+        if picker.Visible then H.setPTab(S.currentPTab, UI.pTabWeapons) end
+    end)
+
+    -- Kéo thả picker
+    local pDrag, pStart, pPos, pInput
+    header.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            pDrag, pStart, pPos, pInput = true, input.Position, picker.Position, input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if pDrag and input == pInput then
+            local delta = input.Position - pStart
+            picker.Position = UDim2.new(pPos.X.Scale, pPos.X.Offset + delta.X, pPos.Y.Scale, pPos.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input) if pDrag and input == pInput then pDrag = false end end)
+end
+
+function H.getListForTab(cat)
+    if cat == "Weapons" then return C.ALL.Weapons or {} end
+    if cat == "Skins" then return C.SKINS_REST end
+    if cat == "Styles" then return C.STYLES end
+    if cat == "Finishers" then return C.ALL.Finishers or {} end
+    return {}
+end
+
+function H.updateGridMetrics()
+    local width = UI.pList.AbsoluteSize.X
+    if width <= 0 then width = C.PICK_W - 10 end
+    C.COLS = width >= 280 and 2 or 1
+    C.CELL_W = math.max(130, math.floor((width - C.PAD_X*(C.COLS+1))/C.COLS))
+    C.ROW_H = C.CELL_H + C.PAD_Y
+end
+
+function H.releaseCell(cell)
+    cell.Visible = false
+    table.insert(S.cellPool, cell)
+end
+
+function H.acquireCell()
+    local cell = table.remove(S.cellPool)
+    if cell then
+        cell.Visible = true
+        cell.Size = UDim2.fromOffset(C.CELL_W, C.CELL_H)
+        return cell
+    end
+    cell = Instance.new("Frame")
+    cell.Size = UDim2.fromOffset(C.CELL_W, C.CELL_H)
+    cell.BackgroundColor3 = Color3.fromRGB(24,24,30)
+    cell.BorderSizePixel = 0
+    cell.ZIndex = 52
+    cell.Parent = UI.pList
+
+    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0,6); c.Parent = cell
+    local stroke = Instance.new("UIStroke"); stroke.Name = "Stroke"; stroke.Thickness = 1.5; stroke.Color = Color3.fromRGB(90,100,110); stroke.Parent = cell
+
+    local holder = Instance.new("Frame")
+    holder.Name = "IconHolder"; holder.Size = UDim2.fromOffset(36,36); holder.Position = UDim2.fromOffset(5,10)
+    holder.BackgroundColor3 = Color3.fromRGB(14,14,18); holder.BorderSizePixel = 0; holder.ZIndex = 2; holder.Parent = cell
+    local ihc = Instance.new("UICorner"); ihc.CornerRadius = UDim.new(0,5); ihc.Parent = holder
+
+    local bg = Instance.new("ImageLabel")
+    bg.Name = "BgImage"; bg.Size = UDim2.fromScale(1,1); bg.BackgroundTransparency = 1; bg.ScaleType = Enum.ScaleType.Crop; bg.ZIndex = 1; bg.Parent = holder
+
+    local icon = Instance.new("ImageLabel")
+    icon.Name = "ItemIcon"; icon.Size = UDim2.fromOffset(28,28); icon.Position = UDim2.new(0.5,-14,0.5,-14); icon.BackgroundTransparency = 1; icon.ScaleType = Enum.ScaleType.Fit; icon.ZIndex = 2; icon.Parent = holder
+
+    local nm = Instance.new("TextLabel")
+    nm.Name = "ItemName"; nm.Size = UDim2.new(1,-48,0,16); nm.Position = UDim2.fromOffset(44,2); nm.BackgroundTransparency = 1
+    nm.TextColor3 = Color3.fromRGB(245,245,250); nm.Font = Enum.Font.GothamBold; nm.TextSize = 8; nm.TextWrapped = true; nm.TextXAlignment = Enum.TextXAlignment.Left; nm.ZIndex = 3; nm.Parent = cell
+
+    local tp = Instance.new("TextLabel")
+    tp.Name = "ItemType"; tp.Size = UDim2.new(1,-48,0,10); tp.Position = UDim2.fromOffset(44,18); tp.BackgroundTransparency = 1
+    tp.TextColor3 = Color3.fromRGB(180,180,190); tp.Font = Enum.Font.Code; tp.TextSize = 7; tp.TextXAlignment = Enum.TextXAlignment.Left; tp.ZIndex = 3; tp.Parent = cell
+
+    local rr = Instance.new("TextLabel")
+    rr.Name = "ItemRarity"; rr.Size = UDim2.new(1,-48,0,10); rr.Position = UDim2.fromOffset(44,29); rr.BackgroundTransparency = 1
+    rr.TextColor3 = Color3.fromRGB(180,180,190); rr.Font = Enum.Font.Code; rr.TextSize = 7; rr.TextXAlignment = Enum.TextXAlignment.Left; rr.ZIndex = 3; rr.Parent = cell
+
+    local rap = Instance.new("TextLabel")
+    rap.Name = "ItemRAP"; rap.Size = UDim2.new(1,-48,0,10); rap.Position = UDim2.fromOffset(44,40); rap.BackgroundTransparency = 1
+    rap.TextColor3 = Color3.fromRGB(255,220,120); rap.Font = Enum.Font.Code; rap.TextSize = 7; rap.TextXAlignment = Enum.TextXAlignment.Left; rap.ZIndex = 3; rap.Parent = cell
+
+    local clickBtn = Instance.new("TextButton")
+    clickBtn.Name = "ClickOverlay"; clickBtn.Size = UDim2.fromScale(1,1); clickBtn.BackgroundTransparency = 1; clickBtn.Text = ""; clickBtn.AutoButtonColor = false; clickBtn.ZIndex = 10; clickBtn.Parent = cell
+
+    clickBtn.MouseButton1Click:Connect(function()
+        local idx = cell:GetAttribute("Index")
+        local data = S.filtered[idx]
+        if not data then return end
+        local dInfo = data.Info or {}
+        H.openTokenModal({
+            name = tostring(dInfo.DisplayName or dInfo.Name or data.Key or "?"),
+            icon = tostring(dInfo.Icon or dInfo.Image or ""),
+            rarity = tostring(dInfo.Rarity or "Basic"),
+            key = tostring(data.Key or ""),
+            itemType = tostring(data.Type or "?"),
+            category = S.currentPTab
+        }, "new", nil)
+    end)
+    return cell
+end
+
+function H.applyCell(cell, entry, index, ownedMap)
+    local info = entry.Info or {}
+    local key = tostring(entry.Key or "?")
+    local name = tostring(info.DisplayName or info.Name or key)
+    local icon = tostring(info.Icon or info.Image or "")
+    local rarity = tostring(info.Rarity or "Basic")
+    local typ = tostring(entry.Type or "?")
+    local rap = H.getRAP(entry, ownedMap)
+
+    cell.Size = UDim2.fromOffset(C.CELL_W, C.CELL_H)
+    cell:SetAttribute("Index", index)
+    cell:SetAttribute("ItemKey", key)
+    cell.BackgroundColor3 = C.RARITY_BG[rarity] or Color3.fromRGB(24,24,30)
+
+    local stroke = cell:FindFirstChild("Stroke")
+    if stroke then
+        stroke.Color = C.RARITY_BORDER[rarity] or Color3.fromRGB(90,100,110)
+        stroke.Thickness = rarity == "Secret" and 2 or 1.5
+    end
+    local holder = cell:FindFirstChild("IconHolder")
+    if holder then
+        local bg, itemIcon = holder:FindFirstChild("BgImage"), holder:FindFirstChild("ItemIcon")
+        if bg then bg.Image = C.RARITY_BG_IMAGE[rarity] or ""; bg.ImageTransparency = C.RARITY_BG_IMAGE[rarity] and 0 or 1 end
+        if itemIcon then itemIcon.Image = icon end
+    end
+    local nameLbl, rapLbl, typeLbl, rarityLbl = cell:FindFirstChild("ItemName"), cell:FindFirstChild("ItemRAP"), cell:FindFirstChild("ItemType"), cell:FindFirstChild("ItemRarity")
+    if nameLbl then nameLbl.Text = name end
+    if rapLbl then rapLbl.Text = rap and ("RAP: "..tostring(rap)) or "RAP: N/A" end
+    if typeLbl then typeLbl.Text = typ; typeLbl.TextColor3 = C.TYPE_COLORS[typ] or Color3.fromRGB(180,180,190) end
+    if rarityLbl then rarityLbl.Text = rarity; rarityLbl.TextColor3 = C.RARITY_BORDER[rarity] or Color3.fromRGB(180,180,190) end
+end
+
+function H.updateViewport()
+    if not UI.pList or not UI.pList.Parent then return end
+    H.updateGridMetrics()
+    local total = #S.filtered
+    local rows = math.ceil(total / C.COLS)
+    UI.pList.CanvasSize = UDim2.new(0,0,0, rows * C.ROW_H + C.PAD_Y)
+
+    local top, viewH = UI.pList.CanvasPosition.Y, UI.pList.AbsoluteSize.Y
+    local firstRow = math.max(0, math.floor(top / C.ROW_H) - C.BUFFER)
+    local lastRow = math.min(rows - 1, math.floor((top + viewH) / C.ROW_H) + C.BUFFER)
+    local firstIdx, lastIdx = firstRow * C.COLS + 1, math.min(total, (lastRow + 1) * C.COLS)
+
+    local kept, indexMap = {}, {}
+    for _, cell in ipairs(S.activeCells) do
+        local idx = cell:GetAttribute("Index")
+        if idx and idx >= firstIdx and idx <= lastIdx then
+            table.insert(kept, cell); indexMap[idx] = cell
+        else
+            H.releaseCell(cell); cell:SetAttribute("Index", nil); cell:SetAttribute("ItemKey", nil)
+        end
+    end
+    S.activeCells = kept
+
+    local ownedMap = H.getOwnedMap(S.currentPTab)
+    for idx = firstIdx, lastIdx do
+        local entry = S.filtered[idx]
+        if entry and not indexMap[idx] then
+            local cell = H.acquireCell()
+            local row, col = math.floor((idx - 1) / C.COLS), (idx - 1) % C.COLS
+            cell.Position = UDim2.fromOffset(C.PAD_X + col * (C.CELL_W + C.PAD_X), C.PAD_Y + row * C.ROW_H)
+            H.applyCell(cell, entry, idx, ownedMap)
+            table.insert(S.activeCells, cell); indexMap[idx] = cell
+        end
+    end
+end
+
+function H.requestViewport()
+    if C.viewportQueued then return end
+    C.viewportQueued = true
+    task.defer(function()
+        C.viewportQueued = false
+        if UI.screen.Parent and UI.picker.Visible then H.updateViewport() end
+    end)
+end
+
+function H.renderPickerList()
+    for _, cell in ipairs(S.activeCells) do
+        H.releaseCell(cell); cell:SetAttribute("Index", nil); cell:SetAttribute("ItemKey", nil)
+    end
+    S.activeCells = {}
+    UI.pList.CanvasPosition = Vector2.zero
+
+    local list = H.getListForTab(S.currentPTab)
+    local q = UI.pSearch.Text:lower()
+    S.filtered = {}
+    for _, entry in ipairs(list) do
+        local info = entry.Info or {}
+        local key = tostring(entry.Key or "?")
+        local name = tostring(info.DisplayName or info.Name or key)
+        local typ = tostring(entry.Type or "?")
+        local rarity = tostring(info.Rarity or "?")
+        if q == "" or name:lower():find(q,1,true) or key:lower():find(q,1,true) or typ:lower():find(q,1,true) or rarity:lower():find(q,1,true) then
+            table.insert(S.filtered, entry)
+        end
+    end
+    task.defer(function() if UI.screen.Parent and UI.picker.Visible then H.updateViewport() end end)
+end
+
+function H.setPTab(cat, btn)
+    S.currentPTab = cat
+    for _, b in ipairs({UI.pTabWeapons, UI.pTabSkins, UI.pTabStyles, UI.pTabFinishers}) do
+        b.BackgroundColor3 = Color3.fromRGB(65,65,75)
+    end
+    btn.BackgroundColor3 = Color3.fromRGB(200,160,40)
+    H.renderPickerList()
+end
+
+-- Activity log
+function H.renderActivity()
+    for _, c in ipairs(UI.activityScroll:GetChildren()) do
+        if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
+    end
+    for idx, entry in ipairs(S.activityLog) do
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1,-4,0,28); row.BackgroundTransparency = 1; row.LayoutOrder = idx; row.Parent = UI.activityScroll
+        if entry.icon and entry.icon ~= "" then
+            local ico = Instance.new("ImageLabel")
+            ico.Size = UDim2.fromOffset(18,18); ico.Position = UDim2.fromOffset(2,5); ico.BackgroundTransparency = 1
+            ico.Image = entry.icon; ico.ScaleType = Enum.ScaleType.Fit; ico.Parent = row
+        end
+        local txt = Instance.new("TextLabel")
+        txt.Size = UDim2.new(1, entry.icon and -24 or -4, 1, 0); txt.Position = UDim2.fromOffset(entry.icon and 22 or 2, 0)
+        txt.BackgroundTransparency = 1; txt.Text = entry.text or ""; txt.TextColor3 = entry.color or Color3.fromRGB(240,240,245)
+        txt.Font = Enum.Font.GothamMedium; txt.TextSize = 8; txt.TextWrapped = true; txt.TextXAlignment = Enum.TextXAlignment.Left; txt.Parent = row
+    end
+end
+
+function H.addActivity(entry)
+    table.insert(S.activityLog, 1, entry)
+    if #S.activityLog > 80 then table.remove(S.activityLog) end
+    H.renderActivity()
+end
+
+function H.updateTokenPill()
+    local tl = pg:FindFirstChild("TradeList")
+    local main = tl and tl:FindFirstChild("Main")
+    if not main then return end
+    local taText = main:FindFirstChild("TokenAmount") and main.TokenAmount:FindFirstChild("TextLabel")
+    if taText and taText:IsA("TextLabel") then
+        local num = tostring(taText.Text):match("(%d[%d,]*)")
+        UI.tokenLabel.Text = "Tokens: " .. (num or "?")
+    end
+    local ci = main:FindFirstChild("CoinIcon")
+    if ci and (ci:IsA("ImageLabel") or ci:IsA("ImageButton")) then UI.tokenIcon.Image = ci.Image end
+end
+
+-- Logic mua hàng
+function H.tryMethod2Store(target)
+    if (target.bought or 0) >= (target.qty or 1) then return false end
+    local _, storeItems = H.scanBothMethods()
+    local wanted, maxP = H.normalize(target.name), tonumber(target.max) or 50000
+    local bestStore
+    for _, it in ipairs(storeItems) do
+        local exactName = (H.normalize(it.name) == wanted)
+        local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
+        local catOk = H.matchesCategory(target.itemType, target.category, it.itemType)
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
+            if not bestStore or it.priceNum < bestStore.priceNum then bestStore = it end
+        end
+    end
+    if not bestStore or not bestStore.listingId or not bestStore.seller then return false end
+
+    local sellerPlayer = Players:FindFirstChild(bestStore.seller)
+    if not sellerPlayer then
+        local okId, uid = pcall(function() return Players:GetUserIdFromNameAsync(bestStore.seller) end)
+        if okId and uid then sellerPlayer = Players:GetPlayerByUserId(uid) end
+    end
+    if not sellerPlayer then return false end
+
+    local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
+    local remote = net and net:FindFirstChild("RF/Trading/PurchaseSaleListing")
+    if not remote then return false end
+
+    local beforeSet = H.getHistorySnapshotSet()
+    local ok = pcall(function() return remote:InvokeServer(sellerPlayer, "Store", bestStore.listingId) end)
+    if not ok then return false end
 
     local matchedEntry
-    for i = 1, 20 do
+    for _ = 1, 20 do
         task.wait(0.15)
-        local afterEntries = readTradeHistoryDetailedSilent()
-        for _, e in ipairs(afterEntries) do
-            if not beforeSet[e.name] and historyMatchesPurchase(e, bestSign.name, nil, bestSign.priceNum) then
-                matchedEntry = e
-                break
+        for _, e in ipairs(H.readTradeHistoryDetailedSilent()) do
+            if not beforeSet[e.name] and H.historyMatchesPurchase(e, bestStore.name, bestStore.seller, bestStore.priceNum) then
+                matchedEntry = e; break
             end
         end
         if matchedEntry then break end
     end
-
-    if not matchedEntry then
-        addActivity({
-            text = string.format("Chưa xác nhận Sign: %s | %s Tokens", bestSign.name, formatPriceValue(bestSign.priceNum, bestSign.price)),
-            icon = target.icon or "",
-            color = Color3.fromRGB(255,160,120)
-        })
-        return false
-    end
+    if not matchedEntry then return false end
 
     target.bought = (target.bought or 0) + 1
-    local qty = target.qty or 1
-    local spent = matchedEntry.tokenSpent or bestSign.priceNum
-    addActivity({
-        text = string.format("%s | %s Tokens (%s)", bestSign.name, tostring(spent), os.date("%H:%M:%S")),
-        icon = bestSign.icon or target.icon or "",
-        color = Color3.fromRGB(120,220,150)
+    H.addActivity({
+        text = string.format("%s | %s Tokens (%s)", bestStore.name, tostring(matchedEntry.tokenSpent or bestStore.priceNum), os.date("%H:%M:%S")),
+        icon = bestStore.icon or target.icon or "", color = Color3.fromRGB(120,220,150)
     })
-    if target.bought >= qty then
-        addActivity({
-            text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, qty),
-            icon = target.icon or "",
-            color = Color3.fromRGB(120,255,180)
-        })
+    if target.bought >= (target.qty or 1) then
+        H.addActivity({ text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, target.qty or 1), icon = target.icon or "", color = Color3.fromRGB(120,255,180) })
     end
-    renderSelectedItems()
+    H.renderSelectedItems()
     return true
 end
 
-local running = false
-task.spawn(function()
-    while screen.Parent do
-        task.wait(1.0)
-        if autoRunning and not running and #selectedTargets > 0 then
-            running = true
-            for _, target in ipairs(selectedTargets) do
-                if not autoRunning or not screen.Parent then break end
-                if (target.bought or 0) < (target.qty or 1) then
-                    local bought = tryMethod2Store(target)
-                    if not bought then
-                        bought = tryMethod1Sign(target)
-                    end
-                    if bought then
-                        task.wait(0.4)
-                    end
-                end
+function H.tryMethod1Sign(target)
+    if (target.bought or 0) >= (target.qty or 1) then return false end
+    local signItems = H.scanBothMethods()
+    local wanted, maxP = H.normalize(target.name), tonumber(target.max) or 50000
+    local bestSign
+    for _, it in ipairs(signItems) do
+        local exactName = (H.normalize(it.name) == wanted)
+        local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
+        local catOk = H.matchesCategory(target.itemType, target.category, it.itemType)
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
+            if not bestSign or it.priceNum < bestSign.priceNum then bestSign = it end
+        end
+    end
+    if not bestSign then return false end
+
+    H.closeCurrentPopupIfAny()
+    local beforeSet = H.getHistorySnapshotSet()
+    H.fireAllBtn(bestSign.buy)
+
+    local accept
+    for _ = 1, 30 do
+        task.wait(0.1)
+        accept = H.findAcceptButton()
+        if accept then break end
+    end
+    if not accept then return false end
+
+    H.fireAllBtn(accept)
+
+    local matchedEntry
+    for _ = 1, 20 do
+        task.wait(0.15)
+        for _, e in ipairs(H.readTradeHistoryDetailedSilent()) do
+            if not beforeSet[e.name] and H.historyMatchesPurchase(e, bestSign.name, nil, bestSign.priceNum) then
+                matchedEntry = e; break
             end
-            running = false
         end
+        if matchedEntry then break end
     end
-end)
+    if not matchedEntry then return false end
 
-task.spawn(function()
-    while circleScreen.Parent do
-        task.wait(2.5)
-        if circleBtn.Visible then
-            tween(circleGlow, 0.7, {BackgroundTransparency = 0.68})
-            task.wait(0.7)
-            tween(circleGlow, 0.7, {BackgroundTransparency = 0.82})
-        end
+    target.bought = (target.bought or 0) + 1
+    H.addActivity({
+        text = string.format("%s | %s Tokens (%s)", bestSign.name, tostring(matchedEntry.tokenSpent or bestSign.priceNum), os.date("%H:%M:%S")),
+        icon = bestSign.icon or target.icon or "", color = Color3.fromRGB(120,220,150)
+    })
+    if target.bought >= (target.qty or 1) then
+        H.addActivity({ text = string.format("Đã đạt số lượng: %s (%d/%d)", target.name, target.bought, target.qty or 1), icon = target.icon or "", color = Color3.fromRGB(120,255,180) })
     end
-end)
-
-local debugScreen = Instance.new("ScreenGui")
-debugScreen.Name = "SignDebug"
-debugScreen.ResetOnSpawn = false
-debugScreen.DisplayOrder = 99998
-debugScreen.Parent = pg
-
-local debugFrame = Instance.new("Frame")
-debugFrame.Name = "DebugFrame"
-debugFrame.Size = UDim2.fromOffset(360, 240)
-debugFrame.Position = UDim2.fromOffset(20, 100)
-debugFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-debugFrame.BorderSizePixel = 0
-debugFrame.Active = true
-debugFrame.Parent = debugScreen
-local dfc = Instance.new("UICorner"); dfc.CornerRadius = UDim.new(0, 10); dfc.Parent = debugFrame
-local dfs = Instance.new("UIStroke"); dfs.Color = Color3.fromRGB(70, 70, 80); dfs.Thickness = 1; dfs.Parent = debugFrame
-
-local debugTitle = Instance.new("TextLabel")
-debugTitle.Size = UDim2.new(1, -84, 0, 28)
-debugTitle.Position = UDim2.fromOffset(10, 0)
-debugTitle.BackgroundTransparency = 1
-debugTitle.Text = "SIGN DEBUG"
-debugTitle.TextColor3 = Color3.fromRGB(212, 175, 55)
-debugTitle.Font = Enum.Font.GothamBold
-debugTitle.TextSize = 12
-debugTitle.TextXAlignment = Enum.TextXAlignment.Left
-debugTitle.Parent = debugFrame
-
-local copyBtn = Instance.new("TextButton")
-copyBtn.Size = UDim2.fromOffset(48, 20)
-copyBtn.Position = UDim2.new(1, -76, 0, 4)
-copyBtn.BackgroundColor3 = Color3.fromRGB(60, 160, 90)
-copyBtn.BorderSizePixel = 0
-copyBtn.Text = "COPY"
-copyBtn.TextColor3 = Color3.new(1, 1, 1)
-copyBtn.Font = Enum.Font.GothamBold
-copyBtn.TextSize = 8
-copyBtn.Parent = debugFrame
-local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 5); cbc.Parent = copyBtn
-
-local debugClose = Instance.new("TextButton")
-debugClose.Size = UDim2.fromOffset(20, 20)
-debugClose.Position = UDim2.new(1, -24, 0, 4)
-debugClose.BackgroundColor3 = Color3.fromRGB(160, 60, 60)
-debugClose.BorderSizePixel = 0
-debugClose.Text = "X"
-debugClose.TextColor3 = Color3.new(1, 1, 1)
-debugClose.Font = Enum.Font.GothamBold
-debugClose.TextSize = 9
-debugClose.Parent = debugFrame
-local dbc = Instance.new("UICorner"); dbc.CornerRadius = UDim.new(0, 5); dbc.Parent = debugClose
-
-local debugLog = Instance.new("ScrollingFrame")
-debugLog.Size = UDim2.new(1, -12, 1, -36)
-debugLog.Position = UDim2.fromOffset(6, 32)
-debugLog.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-debugLog.BorderSizePixel = 0
-debugLog.ScrollBarThickness = 3
-debugLog.ScrollBarImageColor3 = Color3.fromRGB(200, 165, 60)
-debugLog.CanvasSize = UDim2.new(0, 0, 0, 0)
-debugLog.AutomaticCanvasSize = Enum.AutomaticSize.Y
-debugLog.Parent = debugFrame
-local dlc = Instance.new("UICorner"); dlc.CornerRadius = UDim.new(0, 6); dlc.Parent = debugLog
-local dll = Instance.new("UIListLayout"); dll.Padding = UDim.new(0, 2); dll.Parent = debugLog
-local dlp = Instance.new("UIPadding"); dlp.PaddingLeft = UDim.new(0, 4); dlp.PaddingRight = UDim.new(0, 4); dlp.PaddingTop = UDim.new(0, 4); dlp.PaddingBottom = UDim.new(0, 4); dlp.Parent = debugLog
-
-local debugLines = {}
-local function addDebugLine(text, color)
-    table.insert(debugLines, {text = text, color = color or Color3.fromRGB(200, 200, 210)})
-    if #debugLines > 200 then table.remove(debugLines, 1) end
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -8, 0, 14)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = text
-    lbl.TextColor3 = color or Color3.fromRGB(200, 200, 210)
-    lbl.Font = Enum.Font.Code
-    lbl.TextSize = 8
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.TextWrapped = true
-    lbl.Parent = debugLog
+    H.renderSelectedItems()
+    return true
 end
 
-copyBtn.MouseButton1Click:Connect(function()
-    local all = ""
-    for _, line in ipairs(debugLines) do
-        all = all .. line.text .. "\n"
+-- Debug GUI
+function UI.buildDebug()
+    local function new(className, props, parent)
+        local inst = Instance.new(className)
+        for k, v in pairs(props) do inst[k] = v end
+        if parent then inst.Parent = parent end
+        return inst
     end
-    if setclipboard then
-        setclipboard(all)
+    local function corner(parent, radius) return new("UICorner", {CornerRadius = UDim.new(0, radius)}, parent) end
+
+    UI.debugScreen = new("ScreenGui", {Name = "SignDebug", ResetOnSpawn = false, DisplayOrder = 99998}, pg)
+    local dframe = new("Frame", {Size = UDim2.fromOffset(360,240), Position = UDim2.fromOffset(20,100), BackgroundColor3 = Color3.fromRGB(18,18,22), BorderSizePixel = 0, Active = true}, UI.debugScreen)
+    corner(dframe, 10)
+    new("UIStroke", {Color = Color3.fromRGB(70,70,80), Thickness = 1}, dframe)
+
+    local dtitle = new("TextLabel", {Size = UDim2.new(1,-84,0,28), Position = UDim2.fromOffset(10,0), BackgroundTransparency = 1, Text = "SIGN DEBUG", TextColor3 = Color3.fromRGB(212,175,55), Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left}, dframe)
+    local copyBtn = new("TextButton", {Size = UDim2.fromOffset(48,20), Position = UDim2.new(1,-76,0,4), BackgroundColor3 = Color3.fromRGB(60,160,90), BorderSizePixel = 0, Text = "COPY", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 8}, dframe)
+    corner(copyBtn, 5)
+    local closeD = new("TextButton", {Size = UDim2.fromOffset(20,20), Position = UDim2.new(1,-24,0,4), BackgroundColor3 = Color3.fromRGB(160,60,60), BorderSizePixel = 0, Text = "X", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBold, TextSize = 9}, dframe)
+    corner(closeD, 5)
+    closeD.MouseButton1Click:Connect(function() UI.debugScreen:Destroy() end)
+
+    UI.debugLog = new("ScrollingFrame", {
+        Size = UDim2.new(1,-12,1,-36), Position = UDim2.fromOffset(6,32), BackgroundColor3 = Color3.fromRGB(10,10,14),
+        BorderSizePixel = 0, ScrollBarThickness = 3, CanvasSize = UDim2.new(0,0,0,0), AutomaticCanvasSize = Enum.AutomaticSize.Y
+    }, dframe)
+    corner(UI.debugLog, 6)
+    new("UIListLayout", {Padding = UDim.new(0,2)}, UI.debugLog)
+    new("UIPadding", {PaddingLeft = UDim.new(0,4), PaddingRight = UDim.new(0,4), PaddingTop = UDim.new(0,4), PaddingBottom = UDim.new(0,4)}, UI.debugLog)
+
+    function H.addDebugLine(text, color)
+        table.insert(S.debugLines, {text = text, color = color or Color3.fromRGB(200,200,210)})
+        if #S.debugLines > 200 then table.remove(S.debugLines, 1) end
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1,-8,0,14); lbl.BackgroundTransparency = 1; lbl.Text = text
+        lbl.TextColor3 = color or Color3.fromRGB(200,200,210); lbl.Font = Enum.Font.Code; lbl.TextSize = 8
+        lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.TextWrapped = true; lbl.Parent = UI.debugLog
     end
-end)
 
-debugClose.MouseButton1Click:Connect(function()
-    debugScreen:Destroy()
-end)
+    copyBtn.MouseButton1Click:Connect(function()
+        local all = ""
+        for _, line in ipairs(S.debugLines) do all = all .. line.text .. "\n" end
+        if setclipboard then setclipboard(all) end
+    end)
 
-local ddragging, ddragStart, dstartPos, ddragInput
-debugTitle.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        ddragging = true
-        ddragStart = input.Position
-        dstartPos = debugFrame.Position
-        ddragInput = input
-    end
-end)
+    -- Kéo thả debug
+    local dd, ds, dp, di
+    dtitle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dd, ds, dp, di = true, input.Position, dframe.Position, input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dd and input == di then
+            local delta = input.Position - ds
+            dframe.Position = UDim2.new(dp.X.Scale, dp.X.Offset + delta.X, dp.Y.Scale, dp.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input) if dd and input == di then dd = false end end)
 
-UserInputService.InputChanged:Connect(function(input)
-    if ddragging and input == ddragInput then
-        local delta = input.Position - ddragStart
-        debugFrame.Position = UDim2.new(dstartPos.X.Scale, dstartPos.X.Offset + delta.X, dstartPos.Y.Scale, dstartPos.Y.Offset + delta.Y)
-    end
-end)
+    H.addDebugLine("[DEBUG] Sign Debug loaded", Color3.fromRGB(120,220,150))
+end
 
-UserInputService.InputEnded:Connect(function(input)
-    if ddragging and input == ddragInput then
-        ddragging = false
-        ddragInput = nil
-    end
-end)
+-- Gắn sự kiện Start/Close/Min
+function UI.bindEvents()
+    UI.minBtn.MouseButton1Click:Connect(H.hideMain)
+    UI.closeBtn.MouseButton1Click:Connect(function()
+        S.autoRunning = false
+        UI.screen:Destroy()
+        UI.circleScreen:Destroy()
+        if UI.debugScreen then UI.debugScreen:Destroy() end
+    end)
+    UI.startBtn.MouseButton1Click:Connect(function()
+        S.autoRunning = not S.autoRunning
+        UI.startBtn.Text = S.autoRunning and "DỪNG" or "BẮT ĐẦU"
+        UI.startBtn.BackgroundColor3 = S.autoRunning and Color3.fromRGB(200,60,60) or Color3.fromRGB(60,160,90)
+    end)
+end
 
-local notifFrame = Instance.new("Frame")
-notifFrame.Size = UDim2.fromOffset(210, 54)
-notifFrame.Position = UDim2.new(1, -230, 0, 100)
-notifFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-notifFrame.BorderSizePixel = 0
-notifFrame.Visible = false
-notifFrame.Parent = debugScreen
-local nfc = Instance.new("UICorner"); nfc.CornerRadius = UDim.new(0, 8); nfc.Parent = notifFrame
-local nfs = Instance.new("UIStroke"); nfs.Color = Color3.fromRGB(212, 175, 55); nfs.Thickness = 1.5; nfs.Parent = notifFrame
+-- Chạy vòng lặp chính
+function H.startLoops()
+    task.spawn(function()
+        while UI.screen.Parent do
+            task.wait(0.5)
+            pcall(H.updateTokenPill)
+        end
+    end)
 
-local notifTitle = Instance.new("TextLabel")
-notifTitle.Size = UDim2.new(1, -10, 0, 16)
-notifTitle.Position = UDim2.fromOffset(5, 4)
-notifTitle.BackgroundTransparency = 1
-notifTitle.Text = "BUY CLICK DETECTED"
-notifTitle.TextColor3 = Color3.fromRGB(212, 175, 55)
-notifTitle.Font = Enum.Font.GothamBold
-notifTitle.TextSize = 8
-notifTitle.TextXAlignment = Enum.TextXAlignment.Left
-notifTitle.Parent = notifFrame
-
-local notifText = Instance.new("TextLabel")
-notifText.Size = UDim2.new(1, -10, 0, 28)
-notifText.Position = UDim2.fromOffset(5, 20)
-notifText.BackgroundTransparency = 1
-notifText.Text = ""
-notifText.TextColor3 = Color3.fromRGB(240, 240, 245)
-notifText.Font = Enum.Font.Code
-notifText.TextSize = 7
-notifText.TextXAlignment = Enum.TextXAlignment.Left
-notifText.TextWrapped = true
-notifText.Parent = notifFrame
-
-addDebugLine("[DEBUG] Sign Debug loaded", Color3.fromRGB(120, 220, 150))
-addDebugLine("1) Đứng gần sign, 2) CLICK TAY vào nút Buy, 3) xem log", Color3.fromRGB(200, 200, 210))
-
-task.spawn(function()
-    while debugScreen.Parent do
-        task.wait(1)
-        local ss = pg:FindFirstChild("SignSurface", true)
-        if ss then
-            local scroll = ss:FindFirstChild("ScrollingFrame", true)
-            if scroll then
-                for _, item in ipairs(scroll:GetChildren()) do
-                    if item:IsA("Frame") then
-                        local buy = item:FindFirstChild("Buy")
-                        local image = item:FindFirstChild("Image")
-                        if buy and image then
-                            local name = image:GetAttribute("ItemName") or "?"
-                            local price = buy:FindFirstChild("TextLabel") and buy.TextLabel.Text or "?"
-                            if not buy:GetAttribute("DebugHooked") then
-                                buy:SetAttribute("DebugHooked", true)
-                                local conns = {}
-                                if typeof(getconnections) == "function" then
-                                    conns.MouseButton1Down = #getconnections(buy.MouseButton1Down)
-                                    conns.MouseButton1Up = #getconnections(buy.MouseButton1Up)
-                                    conns.MouseButton1Click = #getconnections(buy.MouseButton1Click)
-                                    conns.InputBegan = #getconnections(buy.InputBegan)
-                                    conns.Activated = #getconnections(buy.Activated)
-                                    conns.InputEnded = #getconnections(buy.InputEnded)
-                                end
-                                addDebugLine(string.format("HOOK: %s | %s | TextButton", name, price), Color3.fromRGB(120, 200, 255))
-                                addDebugLine(string.format("CONNS: MouseButton1Down=%d, MouseButton1Up=%d, MouseButton1Click=%d, InputBegan=%d, Activated=%d, InputEnded=%d",
-                                    conns.MouseButton1Down or 0, conns.MouseButton1Up or 0, conns.MouseButton1Click or 0,
-                                    conns.InputBegan or 0, conns.Activated or 0, conns.InputEnded or 0), Color3.fromRGB(180, 180, 190))
-                                if typeof(getconnections) == "function" then
-                                    local function hookSignal(sig, sigName)
-                                        for _, conn in ipairs(getconnections(sig)) do
-                                            if conn.Function then
-                                                local orig = conn.Function
-                                                conn.Function = function(...)
-                                                    local argCount = select("#", ...)
-                                                    addDebugLine(string.format("SIGNAL: %s | %s | %s | args=%d", sigName, name, price, argCount), Color3.fromRGB(120, 220, 150))
-                                                    return orig(...)
-                                                end
-                                            end
-                                        end
-                                    end
-                                    hookSignal(buy.MouseButton1Down, "MouseButton1Down")
-                                    hookSignal(buy.MouseButton1Up, "MouseButton1Up")
-                                    hookSignal(buy.MouseButton1Click, "MouseButton1Click")
-                                    hookSignal(buy.Activated, "Activated")
-                                    for _, conn in ipairs(getconnections(buy.InputBegan)) do
-                                        if conn.Function then
-                                            local orig = conn.Function
-                                            conn.Function = function(input, gpe)
-                                                local ut = input and input.UserInputType and tostring(input.UserInputType) or "?"
-                                                addDebugLine(string.format("BTN InputBegan | %s | %s | %s", name, price, ut), Color3.fromRGB(255, 200, 100))
-                                                return orig(input, gpe)
-                                            end
-                                        end
-                                    end
-                                end
-                                buy.MouseButton1Click:Connect(function()
-                                    notifText.Text = string.format("SIGNAL: MouseButton1Click | %s | %s\nVaporWave Loverboard\n%s", name, price, price)
-                                    notifFrame.Visible = true
-                                    task.delay(3, function()
-                                        notifFrame.Visible = false
-                                    end)
-                                end)
-                            end
-                        end
+    task.spawn(function()
+        while UI.screen.Parent do
+            task.wait(1.0)
+            if S.autoRunning and not S.running and #S.selectedTargets > 0 then
+                S.running = true
+                for _, target in ipairs(S.selectedTargets) do
+                    if not S.autoRunning or not UI.screen.Parent then break end
+                    if (target.bought or 0) < (target.qty or 1) then
+                        local bought = H.tryMethod2Store(target)
+                        if not bought then bought = H.tryMethod1Sign(target) end
+                        if bought then task.wait(0.4) end
                     end
                 end
+                S.running = false
             end
         end
-    end
-end)
+    end)
 
-renderSelectedItems()
-renderActivity()
-updateTokenPill()
+    task.spawn(function()
+        while UI.circleScreen.Parent do
+            task.wait(2.5)
+            if UI.circleBtn.Visible then
+                H.tween(UI.circleGlow, 0.7, {BackgroundTransparency = 0.68})
+                task.wait(0.7)
+                H.tween(UI.circleGlow, 0.7, {BackgroundTransparency = 0.82})
+            end
+        end
+    end)
+end
+
+-- Khởi tạo danh mục
+H.indexCatalog(C.ALL.Weapons, "Weapon")
+H.indexCatalog(C.ALL.Skins, "WeaponSkin")
+H.indexCatalog(C.ALL.Finishers, "Finisher")
+H.buildStylesList()
+
+-- Dựng toàn bộ UI và chạy
+UI.buildMain()
+UI.buildModal()
+UI.buildPicker()
+UI.buildDebug()
+UI.bindEvents()
+H.startLoops()
+
+H.renderSelectedItems()
+H.renderActivity()
+H.updateTokenPill()
