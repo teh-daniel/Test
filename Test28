@@ -175,51 +175,48 @@ local function fireAllConnections(signal, ...)
     return fired
 end
 
-local function fireClick(btn)
+local function fireAllBtn(btn)
     if not btn then return false end
     local mock = makeMockInput()
     local fired = false
-
     if typeof(getconnections) == "function" then
         pcall(function()
             fireAllConnections(btn.MouseButton1Down, 0, 0)
-            task.wait(0.02)
-            fireAllConnections(btn.InputBegan, mock, false)
-            task.wait(0.02)
+            task.wait(0.03)
             fireAllConnections(btn.MouseButton1Up, 0, 0)
-            task.wait(0.02)
-            fireAllConnections(btn.Activated, mock, 1)
-            task.wait(0.02)
+            task.wait(0.03)
             fireAllConnections(btn.MouseButton1Click)
+            task.wait(0.03)
+            fireAllConnections(btn.Activated, mock, 1)
+            task.wait(0.03)
+            fireAllConnections(btn.InputBegan, mock, false)
             fired = true
         end)
     end
-
     if not fired and typeof(firesignal) == "function" then
         pcall(function()
             firesignal(btn.MouseButton1Down, 0, 0)
-            task.wait(0.02)
-            firesignal(btn.InputBegan, mock, false)
-            task.wait(0.02)
+            task.wait(0.03)
             firesignal(btn.MouseButton1Up, 0, 0)
-            task.wait(0.02)
-            firesignal(btn.Activated, mock, 1)
-            task.wait(0.02)
+            task.wait(0.03)
             firesignal(btn.MouseButton1Click)
+            task.wait(0.03)
+            firesignal(btn.Activated, mock, 1)
+            task.wait(0.03)
+            firesignal(btn.InputBegan, mock, false)
             fired = true
         end)
     end
-
     if not fired then
         pcall(function()
             btn.MouseButton1Down:Fire(0, 0)
             btn.MouseButton1Up:Fire(0, 0)
-            btn.Activated:Fire(mock, 1)
             btn.MouseButton1Click:Fire()
+            btn.Activated:Fire(mock, 1)
+            btn.InputBegan:Fire(mock, false)
             fired = true
         end)
     end
-
     return fired
 end
 
@@ -536,7 +533,7 @@ local function closeCurrentPopupIfAny()
     if kind == "trade" or kind == "buy" then
         local decline = tr:FindFirstChild("Decline")
         if decline then
-            fireClick(decline)
+            fireAllBtn(decline)
         end
         popup.Enabled = false
         task.wait(0.25)
@@ -2027,6 +2024,27 @@ local function tryMethod2Store(target)
     return true
 end
 
+local function findAcceptButton()
+    for _, g in ipairs(pg:GetChildren()) do
+        if g:IsA("ScreenGui") and g.Name ~= "AutoBuyProject"
+            and g.Name ~= "AutoBuyCircle" and g.Name ~= "SignDebug" then
+            if g.Enabled then
+                for _, c in ipairs(g:GetDescendants()) do
+                    if c:IsA("GuiButton") then
+                        local txt = c:IsA("TextButton") and c.Text or ""
+                        if c.Name == "Accept" or txt:lower():find("accept")
+                            or txt:lower():find("đồng ý") or txt:lower():find("yes")
+                            or txt:lower():find("chấp nhận") then
+                            return c, g
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
 local function tryMethod1Sign(target)
     if (target.bought or 0) >= (target.qty or 1) then return false end
     local signItems = scanBothMethods()
@@ -2051,44 +2069,26 @@ local function tryMethod1Sign(target)
 
     local beforeSet = getHistorySnapshotSet()
 
-    fireClick(bestSign.buy)
+    fireAllBtn(bestSign.buy)
 
-    local popup, tr, txt
+    local accept
+    local popupGui
     for i = 1, 30 do
-        task.wait(0.15)
-        popup = pg:FindFirstChild("SignConfirmPopup")
-        if popup then
-            tr = popup:FindFirstChild("TradeRequest")
-            if tr then
-                local kind, contentTxt = checkPopupType(tr)
-                txt = contentTxt
-                if kind == "buy" then
-                    break
-                elseif kind == "trade" then
-                    local decline = tr:FindFirstChild("Decline")
-                    if decline then fireClick(decline) end
-                    popup.Enabled = false
-                    task.wait(0.25)
-                    fireClick(bestSign.buy)
-                end
-            end
-        end
+        task.wait(0.1)
+        accept, popupGui = findAcceptButton()
+        if accept then break end
     end
 
-    if not tr or not txt or not txt:lower():find("do you want to buy") then
+    if not accept then
         addActivity({
-            text = "Sign: Popup không mở cho " .. bestSign.name,
+            text = "Sign: Popup không hiện cho " .. bestSign.name,
             icon = target.icon or "",
             color = Color3.fromRGB(255,120,120)
         })
         return false
     end
 
-    popup.Enabled = true
-    task.wait(0.1)
-    local accept = tr:FindFirstChild("Accept")
-    if not accept then return false end
-    fireClick(accept)
+    fireAllBtn(accept)
 
     local matchedEntry
     for i = 1, 20 do
