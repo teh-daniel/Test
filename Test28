@@ -2649,12 +2649,31 @@ local function formatPriceValue(priceNum, priceText)
     return s
 end
 
+local function hasEligibleCandidate(target, storeItems, signItems, maxP)
+    local wanted = normalize(target.name)
+    for _, it in ipairs(storeItems) do
+        local exactName = (normalize(it.name) == wanted)
+        local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
+        local catOk = matchesCategory(target.itemType, target.category, it.itemType)
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
+            return true
+        end
+    end
+    for _, it in ipairs(signItems) do
+        local exactName = (normalize(it.name) == wanted)
+        local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
+        local catOk = matchesCategory(target.itemType, target.category, it.itemType)
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
+            return true
+        end
+    end
+    return false
+end
+
 local function tryMethod2Store(target, storeItems, currentTokens)
     if M.frame.Visible then return false end
     if not S.autoRunning then return false end
     if (target.bought or 0) >= (target.qty or 1) then return false end
-    if currentTokens <= 0 then return false end
-
     local wanted = normalize(target.name)
     local maxP = tonumber(target.max) or 50000
 
@@ -2663,7 +2682,7 @@ local function tryMethod2Store(target, storeItems, currentTokens)
         local exactName = (normalize(it.name) == wanted)
         local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
         local catOk = matchesCategory(target.itemType, target.category, it.itemType)
-        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP and it.priceNum <= currentTokens then
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
             table.insert(candidates, it)
         end
     end
@@ -2769,8 +2788,6 @@ local function tryMethod1Sign(target, signItems, currentTokens)
     if M.frame.Visible then return false end
     if not S.autoRunning then return false end
     if (target.bought or 0) >= (target.qty or 1) then return false end
-    if currentTokens <= 0 then return false end
-
     local wanted = normalize(target.name)
     local maxP = tonumber(target.max) or 50000
 
@@ -2779,7 +2796,7 @@ local function tryMethod1Sign(target, signItems, currentTokens)
         local exactName = (normalize(it.name) == wanted)
         local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
         local catOk = matchesCategory(target.itemType, target.category, it.itemType)
-        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP and it.priceNum <= currentTokens then
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
             table.insert(candidates, it)
         end
     end
@@ -2832,12 +2849,17 @@ local function processTarget(target, signItems, storeItems)
         target.failCount = 0
     end
 
+    local maxP = tonumber(target.max) or 50000
     local currentTokens = getTokenBalance()
-    if not currentTokens or currentTokens <= 0 then
+    if not currentTokens or currentTokens < maxP then
         if not target.lastTokenWarn or now - target.lastTokenWarn > 5 then
             target.lastTokenWarn = now
-            addActivity({text = "Đang chờ token...", icon = target.icon or "", color = Color3.fromRGB(255,200,120)})
+            addActivity({text = string.format("Chưa đủ token: cần %d, có %d", maxP, currentTokens or 0), icon = target.icon or "", color = Color3.fromRGB(255,200,120)})
         end
+        return
+    end
+
+    if not hasEligibleCandidate(target, storeItems, signItems, maxP) then
         return
     end
 
@@ -2880,15 +2902,6 @@ task.spawn(function()
                     processTarget(target, signItems, storeItems)
                 end
             end
-        end
-    end
-end)
-
-task.spawn(function()
-    while U.screen.Parent do
-        task.wait(1.8)
-        if S.autoRunning then
-            pcall(scanBothMethods)
         end
     end
 end)
