@@ -2649,11 +2649,12 @@ local function formatPriceValue(priceNum, priceText)
     return s
 end
 
-local function tryMethod2Store(target)
+local function tryMethod2Store(target, storeItems, currentTokens)
     if M.frame.Visible then return false end
     if not S.autoRunning then return false end
     if (target.bought or 0) >= (target.qty or 1) then return false end
-    local _, storeItems = scanBothMethods(true)
+    if currentTokens <= 0 then return false end
+
     local wanted = normalize(target.name)
     local maxP = tonumber(target.max) or 50000
 
@@ -2662,7 +2663,7 @@ local function tryMethod2Store(target)
         local exactName = (normalize(it.name) == wanted)
         local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
         local catOk = matchesCategory(target.itemType, target.category, it.itemType)
-        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP and it.priceNum <= currentTokens then
             table.insert(candidates, it)
         end
     end
@@ -2670,17 +2671,6 @@ local function tryMethod2Store(target)
     if #candidates == 0 then return false end
 
     local bestStore = candidates[1]
-
-    local tokens = getTokenBalance()
-    if tokens and tokens < bestStore.priceNum then
-        local now = os.clock()
-        if not target.lastTokenWarn or now - target.lastTokenWarn > 5 then
-            target.lastTokenWarn = now
-            addActivity({text = string.format("Không đủ token: %s (%d < %d)", bestStore.name, tokens, bestStore.priceNum), icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
-        end
-        return false
-    end
-
     local sellerName = bestStore.seller
     if not sellerName then return false end
     local sellerPlayer = Players:FindFirstChild(sellerName)
@@ -2700,7 +2690,7 @@ local function tryMethod2Store(target)
 
     local historyReady = getTradeHistoryTradeListFrameSilent() ~= nil
     local beforeSet = historyReady and getHistorySnapshotSet() or nil
-    local beforeTokens = getTokenBalance()
+    local beforeTokens = currentTokens
     local beforeOwned = getOwnedCount()
 
     local ok, result = pcall(function()
@@ -2775,11 +2765,12 @@ local function buySignAndAccept(buyButton)
     return true
 end
 
-local function tryMethod1Sign(target)
+local function tryMethod1Sign(target, signItems, currentTokens)
     if M.frame.Visible then return false end
     if not S.autoRunning then return false end
     if (target.bought or 0) >= (target.qty or 1) then return false end
-    local signItems = scanBothMethods(true)
+    if currentTokens <= 0 then return false end
+
     local wanted = normalize(target.name)
     local maxP = tonumber(target.max) or 50000
 
@@ -2788,7 +2779,7 @@ local function tryMethod1Sign(target)
         local exactName = (normalize(it.name) == wanted)
         local exactId = (target.key ~= "" and it.itemId and it.itemId == target.key)
         local catOk = matchesCategory(target.itemType, target.category, it.itemType)
-        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP then
+        if (exactName or exactId) and catOk and it.priceNum and it.priceNum <= maxP and it.priceNum <= currentTokens then
             table.insert(candidates, it)
         end
     end
@@ -2797,21 +2788,11 @@ local function tryMethod1Sign(target)
 
     local bestSign = candidates[1]
 
-    local tokens = getTokenBalance()
-    if tokens and tokens < bestSign.priceNum then
-        local now = os.clock()
-        if not target.lastTokenWarn or now - target.lastTokenWarn > 5 then
-            target.lastTokenWarn = now
-            addActivity({text = string.format("Không đủ token: %s (%d < %d)", bestSign.name, tokens, bestSign.priceNum), icon = target.icon or "", color = Color3.fromRGB(255,160,120)})
-        end
-        return false
-    end
-
     closeCurrentPopupIfAny()
 
     local historyReady = getTradeHistoryTradeListFrameSilent() ~= nil
     local beforeSet = historyReady and getHistorySnapshotSet() or nil
-    local beforeTokens = getTokenBalance()
+    local beforeTokens = currentTokens
     local beforeOwned = getOwnedCount()
 
     if not buySignAndAccept(bestSign.buy) then
@@ -2837,7 +2818,7 @@ local function tryMethod1Sign(target)
     return false
 end
 
-local function processTarget(target)
+local function processTarget(target, signItems, storeItems)
     if not S.autoRunning then return end
     if M.frame.Visible then return end
     if (target.bought or 0) >= (target.qty or 1) then return end
@@ -2851,9 +2832,18 @@ local function processTarget(target)
         target.failCount = 0
     end
 
-    local ok = tryMethod2Store(target)
+    local currentTokens = getTokenBalance()
+    if not currentTokens or currentTokens <= 0 then
+        if not target.lastTokenWarn or now - target.lastTokenWarn > 5 then
+            target.lastTokenWarn = now
+            addActivity({text = "Đang chờ token...", icon = target.icon or "", color = Color3.fromRGB(255,200,120)})
+        end
+        return
+    end
+
+    local ok = tryMethod2Store(target, storeItems, currentTokens)
     if not ok then
-        ok = tryMethod1Sign(target)
+        ok = tryMethod1Sign(target, signItems, currentTokens)
     end
 
     if ok then
@@ -2864,7 +2854,10 @@ local function processTarget(target)
         if target.failCount >= MAX_RETRY_PER_ITEM then
             target.retryAt = os.clock() + RETRY_WAIT_SECONDS
             target.failCount = 0
-            addActivity({text = string.format("Tạm nghỉ %ds: %s", RETRY_WAIT_SECONDS, target.name), icon = target.icon or "", color = Color3.fromRGB(255,200,120)})
+            if not target.lastRetryLog or now - target.lastRetryLog > RETRY_WAIT_SECONDS then
+                target.lastRetryLog = now
+                addActivity({text = string.format("Tạm nghỉ %ds: %s", RETRY_WAIT_SECONDS, target.name), icon = target.icon or "", color = Color3.fromRGB(255,200,120)})
+            end
         end
     end
 end
@@ -2873,9 +2866,19 @@ task.spawn(function()
     while U.screen.Parent do
         task.wait(0.6)
         if S.autoRunning and not M.frame.Visible then
+            local needScan = false
             for _, target in ipairs(S.selectedTargets) do
-                if not S.autoRunning or not U.screen.Parent or M.frame.Visible then break end
-                processTarget(target)
+                if (target.bought or 0) < (target.qty or 1) and (not target.retryAt or os.clock() >= target.retryAt) then
+                    needScan = true
+                    break
+                end
+            end
+            if needScan then
+                local signItems, storeItems = scanBothMethods(true)
+                for _, target in ipairs(S.selectedTargets) do
+                    if not S.autoRunning or not U.screen.Parent or M.frame.Visible then break end
+                    processTarget(target, signItems, storeItems)
+                end
             end
         end
     end
